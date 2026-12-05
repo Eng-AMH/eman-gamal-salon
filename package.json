@@ -1,0 +1,1 @@
+{"name":"eman-gamal-salon","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev"},"devDependencies":{"wrangler":"^4.45.0"},"dependencies":{"lucide-static":"^1.87.0"}}
