@@ -1,6 +1,6 @@
 const R=`brand:صالون إيمان جمال للتجميل|Beauty Salon
 heroT:جمالك يبدأ من هنا|Your beauty starts here
-heroP:احجزي جلستك في أقرب فرع|Book your session at the nearest branch
+heroP:بشرة وشعر ومكياج وأظافر في مكان هادئ يحترم وقتك. احجزي جلستك في أقرب فرع.|Skin, hair, makeup and nails in a calm space that respects your time. Book at your nearest branch.
 bookNow:احجزي الآن|Book now
 all:الكل|All
 nails:الأظافر|Nails
@@ -82,8 +82,8 @@ cServ:الخدمات|Services
 cAbout:من نحن|About
 cReviews:آراء العملاء|Reviews
 cContact:تواصل معنا|Contact
-heroT:خدمات تجميل متكاملة|Complete beauty services
-heroP:لإطلالة أجمل .. بكل ثقة|A more beautiful look .. with confidence
+heroT:جمالك يبدأ من هنا|Your beauty starts here
+heroP:بشرة وشعر ومكياج وأظافر في مكان هادئ يحترم وقتك. احجزي جلستك في أقرب فرع.|Skin, hair, makeup and nails in a calm space that respects your time. Book at your nearest branch.
 bookNow:احجزي الآن|Book now
 bookTitle:حجز الجلسات|Book a session
 bookSub:اختاري الخدمة و أكملي بيانات الحجز|Choose a service and complete your details
@@ -124,14 +124,14 @@ method:الدفع|Method
 empty:لا يوجد عناصر في الطلب|The order is empty
 noData:لا توجد بيانات بعد|No data yet
 secServices:خدماتنا|Our Services
-aboutT:جمال متكامل في مكان واحد|Complete beauty, one place
-aboutP:في صالون إيمان جمال نقدّم لكِ تجربة عناية متكاملة بأيدي متخصصات وبأجود الخامات، في أجواء راقية تشعرك بالراحة والاهتمام من أول لحظة.|At Eman Gamal we offer a complete care experience by trained specialists using premium products, in a refined space that makes you feel cared for from the first moment.
-f1:متخصصات محترفات|Expert specialists
-f1d:خبرة وعناية بكل تفصيلة|Care in every detail
-f2:خامات أصلية|Premium products
-f2d:أفضل الماركات العالمية|Trusted global brands
-f3:أجواء راقية|Refined space
-f3d:راحة وخصوصية كاملة|Comfort and privacy
+aboutT:مكان هادئ، وعناية بكل تفصيلة|A calm space, care in every detail
+aboutP:صممنا الصالون بجدران ترابية دافئة وإضاءة هادئة ونباتات عند المدخل، عشان تحسي بالراحة من أول خطوة. هنا بتلاقي العناية بالبشرة والشعر والمكياج والأظافر عند متخصصات بيسمعوكي الأول.|We designed the salon with warm earthen walls, soft lighting and plants at the door, so you feel at ease from the first step. Skin, hair, makeup and nails, with specialists who listen first.
+f1:متخصصة لكل خدمة|A specialist for each service
+f1d:كل خدمة عند من تتقنها|Every service with someone who masters it
+f2:خامات نثق فيها|Products we trust
+f2d:نختارها بعناية|Chosen with care
+f3:هدوء وخصوصية|Calm and privacy
+f3d:مكان مريح من أول خطوة|Comfortable from the first step
 hoursV:يومياً من 10 صباحاً حتى 10 مساءً|Daily 10 AM - 10 PM
 bookBranch:احجزي في هذا الفرع|Book at this branch
 whatsapp:واتساب|WhatsApp
@@ -151,7 +151,11 @@ seats:عدد الكراسي|Seats
 station:المكان|Station
 addStation:إضافة مكان|Add station
 searchPh:ابحثي عن خدمة|Search for a service
-taken:هذا الموعد اتحجز، اختاري وقت تاني|That slot was just taken, please choose another time`;
+taken:هذا الموعد اتحجز، اختاري وقت تاني|That slot was just taken, please choose another time
+gT:المكان|The space
+g1:الأقواس|The arches
+g2:المدخل|The entrance
+g3:النباتات والإضاءة|Plants and light`;
 const D={ar:{},en:{}};R.split('\n').forEach(l=>{const i=l.indexOf(':'),[a,e]=l.slice(i+1).split('|');D.ar[l.slice(0,i)]=a;D.en[l.slice(0,i)]=e});
 let L=localStorage.L||'ar';
 const t=k=>D[L][k]||k,$=s=>document.querySelector(s),O=(a,f)=>a.map(f).join(''),nm=o=>L=='ar'?o.name_ar:o.name_en;
