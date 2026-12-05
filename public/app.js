@@ -121,6 +121,8 @@ client:العميلة|Client
 status:الحالة|Status
 orders:الطلبات|Orders
 method:الدفع|Method
+empty:لا يوجد عناصر في الطلب|The order is empty
+noData:لا توجد بيانات بعد|No data yet
 nStations:الأماكن والكراسي|Stations & seats
 seats:عدد الكراسي|Seats
 station:المكان|Station
@@ -130,7 +132,7 @@ const D={ar:{},en:{}};R.split('\n').forEach(l=>{const i=l.indexOf(':'),[a,e]=l.s
 let L=localStorage.L||'ar';
 const t=k=>D[L][k]||k,$=s=>document.querySelector(s),O=(a,f)=>a.map(f).join(''),nm=o=>L=='ar'?o.name_ar:o.name_en;
 const I=(n,c='')=>`<svg class="ic ${c}"><use href="/icons.svg#${n}"/></svg>`;
-const money=n=>(+n).toLocaleString(L=='ar'?'ar-EG':'en')+' '+t('egp');
+const money=n=>(+n).toLocaleString('en')+' '+t('egp');
 const api=async(p,b,m)=>{const r=await fetch('/api/'+p,{method:m||(b?'POST':'GET'),headers:{'content-type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw j;return j};
 function applyLang(){document.documentElement.lang=L;document.documentElement.dir=L=='ar'?'rtl':'ltr';document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));const b=$('#lb');if(b)b.textContent=L=='ar'?'EN':'عربي';window.render&&render()}
 function setLang(){L=L=='ar'?'en':'ar';localStorage.L=L;applyLang()}
@@ -139,4 +141,4 @@ const out=async()=>{await api('logout',{});location.reload()};
 async function guard(roles,go){const r=await api('me');if(r.me&&roles.includes(r.me.role))return go(r.me);
 document.body.innerHTML=`<div class=modal><div class=box><h2>${r.setup?t('setup'):t('login')}</h2><input id=u placeholder="${t('user')}"><input id=p type=password placeholder="${t('pass')}">${r.setup?`<input id=n placeholder="${t('name')}">`:''}<p id=er style="color:#b33"></p><button class=btn style=width:100% id=lg>${t('login')}</button></div></div>`;
 lg.onclick=async()=>{try{if(r.setup)await api('setup',{username:u.value,password:p.value,name:n.value});await api('login',{username:u.value,password:p.value});location.reload()}catch(e){er.textContent=t('bad')}}}
-const shrink=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const s=Math.min(1,500/i.width),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8).split(',')[1])};i.src=URL.createObjectURL(f)});
+const shrink=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const s=Math.min(1,900/i.width),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};i.src=URL.createObjectURL(f)});
