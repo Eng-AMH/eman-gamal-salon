@@ -123,6 +123,29 @@ orders:الطلبات|Orders
 method:الدفع|Method
 empty:لا يوجد عناصر في الطلب|The order is empty
 noData:لا توجد بيانات بعد|No data yet
+secServices:خدماتنا|Our Services
+aboutT:جمال متكامل في مكان واحد|Complete beauty, one place
+aboutP:في صالون إيمان جمال نقدّم لكِ تجربة عناية متكاملة بأيدي متخصصات وبأجود الخامات، في أجواء راقية تشعرك بالراحة والاهتمام من أول لحظة.|At Eman Gamal we offer a complete care experience by trained specialists using premium products, in a refined space that makes you feel cared for from the first moment.
+f1:متخصصات محترفات|Expert specialists
+f1d:خبرة وعناية بكل تفصيلة|Care in every detail
+f2:خامات أصلية|Premium products
+f2d:أفضل الماركات العالمية|Trusted global brands
+f3:أجواء راقية|Refined space
+f3d:راحة وخصوصية كاملة|Comfort and privacy
+hoursV:يومياً من 10 صباحاً حتى 10 مساءً|Daily 10 AM - 10 PM
+bookBranch:احجزي في هذا الفرع|Book at this branch
+whatsapp:واتساب|WhatsApp
+call:اتصال|Call
+rights:جميع الحقوق محفوظة|All rights reserved.
+off:غير مفعّل|Inactive
+addr:العنوان|Address
+branchName:اسم الفرع|Branch name
+lastVisit:آخر حجز|Last booking
+count:عدد الحجوزات|Bookings
+items:الخدمات|Items
+cstat:الحالة|Status
+in:دخول|In
+out:خروج|Out
 nStations:الأماكن والكراسي|Stations & seats
 seats:عدد الكراسي|Seats
 station:المكان|Station

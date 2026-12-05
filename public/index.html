@@ -1,31 +1,47 @@
 <!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Eman Gamal Beauty Salon</title>
-<link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link rel=icon href=/img/logo.png><meta name=theme-color content=#2a110a><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Cormorant+Garamond:wght@600&display=swap" rel=stylesheet><link rel=stylesheet href=/app.css>
-<body class=dk><header class=nav><div class=lk><a class=on onclick="show('h')" data-i=cHome></a><a onclick="show('h')" data-i=cServ></a><a data-i=cAbout></a><a data-i=cReviews></a><a data-i=cContact></a></div>
-<div class=brand><b>EMAN GAMAL</b><small>BEAUTY SALON</small></div>
-<div class=ac><button class=btn onclick=book()><span data-i=bookNow></span></button><a class=ib href=/admin><svg class=ic><use href=/icons.svg#user></svg></a><button class=ib onclick=setLang()><svg class=ic><use href=/icons.svg#languages></svg> <span id=lb></span></button></div></header>
-<div id=hv><section class=hero><img src=/img/hero.jpg alt><div><h1 data-i=heroT></h1><p data-i=heroP></p><i></i></div></section>
-<nav class=pills id=cats></nav><main id=g class=sg><div class=sk></div><div class=sk></div><div class=sk></div><div class=sk></div></main></div>
+<link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link rel=icon href=/img/logo.png><meta name=theme-color content=#160A06>
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel=stylesheet><link rel=stylesheet href=/app.css>
+<body class=dk><header class=nav><div class=lk><a href=#home onclick="show('h')" data-i=cHome></a><a href=#services onclick="show('h')" data-i=cServ></a><a href=#about onclick="show('h')" data-i=cAbout></a><a href=#reviews onclick="show('h')" data-i=cReviews></a><a href=#contact onclick="show('h')" data-i=cContact></a></div>
+<a class=brand href=#home onclick="show('h')" style=text-decoration:none><b>EMAN GAMAL</b><small>BEAUTY SALON</small></a>
+<div class=ac><button class=ib onclick=setLang()><svg class=ic><use href=/icons.svg#languages></svg><span id=lb></span></button><a class=ib href=/admin aria-label=login><svg class=ic><use href=/icons.svg#user></svg></a><button class="btn sm" onclick=book()><span data-i=bookNow></span></button></div></header>
+<div id=hv>
+<section id=home class=hero><img src=/img/hero.jpg alt><div class=tx><h1 data-i=heroT></h1><i class=rl></i><p data-i=heroP></p><div class=cta><button class=btn onclick=book()><svg class=ic><use href=/icons.svg#calendar-days></svg> <span data-i=bookNow></span></button><a class="btn o" href=#services data-i=cServ></a></div></div></section>
+<section id=services class=band><div class=wrap><div class=sh><small>Our Services</small><h2 data-i=secServices></h2><i></i></div><nav class=pills id=cats></nav><div id=g class=sg><div class=sk></div><div class=sk></div><div class=sk></div><div class=sk></div></div></div></section>
+<section id=about class="band alt"><div class=wrap><div class=ab><div class=im></div><div><div class=sh style=text-align:start><small>About Us</small><h2 data-i=cAbout></h2></div><h3 data-i=aboutT></h3><p data-i=aboutP></p><div class=ft id=ft></div></div></div></div></section>
+<section id=reviews class=band><div class=wrap><div class=sh><small>Testimonials</small><h2 data-i=cReviews></h2><i></i></div><div class=rv id=rv></div></div></section>
+<section id=contact class="band alt"><div class=wrap><div class=sh><small>Contact</small><h2 data-i=cContact></h2><i></i></div><div class=cg id=cg></div></div></section>
+<footer class=foot><div class=brand><b>EMAN GAMAL</b><small>BEAUTY SALON</small></div><span>&copy; 2026 Eman Gamal Beauty Salon. <span data-i=rights></span></span></footer></div>
 <div id=bv hidden class=bk><div class=wz id=wz></div><div class=arch><img src=/img/logo2.png height=120 alt><div class=brand><b>EMAN GAMAL</b><small>BEAUTY SALON</small></div><p data-i=tagline2></p></div></div><div id=m></div>
 <script src=/app.js></script><script>
 let P={branches:[],services:[]},cat='',W={},S=1;
 const CI={nails:'hand',makeup:'palette',hair:'scissors',skin:'smile',wax:'wind',spa:'flower-2'};
+const FT=[['award','f1','f1d'],['gem','f2','f2d'],['heart','f3','f3d']];
+/* Replace these sample reviews with real ones from your clients */
+const RV=[{n:'سارة م.',s:'عناية بالبشرة',a:'تجربة راقية جداً، والنتيجة فاقت توقعاتي. التعامل محترم والمكان نظيف ومريح.',e:'A refined experience and the result exceeded my expectations. Warm service in a spotless space.'},{n:'هبة أ.',s:'مكياج احترافي',a:'مكياج ثابت وطبيعي طول اليوم. المتخصصة سمعت طلبي وطلعت بالظبط زي ما تخيلت.',e:'Natural makeup that lasted all day. She listened carefully and delivered exactly what I imagined.'},{n:'نورهان خ.',s:'خدمات الشعر',a:'اهتمام بالتفاصيل وخامات ممتازة. أكيد هرجع تاني.',e:'Great attention to detail and quality products. I will definitely be back.'}];
 const src=s=>s.img?(/^\d+$/.test(s.img)?'/api/img/'+s.img:s.img):'';
-const show=v=>{hv.hidden=v!='h';bv.hidden=v!='b';scrollTo(0,0)};
+const show=v=>{hv.hidden=v!='h';bv.hidden=v!='b';if(v=='b')scrollTo(0,0)};
 function render(){cats.innerHTML=O(['all',...Object.keys(CI)],c=>`<button class="${c==(cat||'all')?'on':''}" onclick="cat='${c=='all'?'':c}';render()">${I(CI[c]||'layout-dashboard')} ${t(c)}</button>`);
-g.innerHTML=O(P.services.filter(s=>s.cat!='product'&&(!cat||s.cat==cat)),s=>`<div class=sc><div class=ph>${src(s)?`<img loading=lazy src=${src(s)}>`:I(CI[s.cat]||'sparkles','big')}</div><h4>${nm(s)}</h4><div class=mt><span>${I('clock')} ${t('duration')} ${s.mins} ${t('min')}</span><span>${I('tag')} <b>${money(s.price)}</b></span></div><button class="btn sm" onclick=book(${s.id})>${t('bookNow')}</button></div>`);if(!bv.hidden)wiz()}
-function book(id){W={service:id||(P.services[0]||{}).id,branch:(P.branches[0]||{}).id,date:'',time:'',name:'',phone:''};S=id?2:1;show('b');wiz()}
-function wiz(){const st=['stService','stDate','stTime','stInfo','stConfirm'],hs=[];for(let h=10;h<22;h++)['00','30'].forEach(m=>hs.push(h+':'+m));
+g.innerHTML=O(P.services.filter(s=>s.cat!='product'&&(!cat||s.cat==cat)),s=>`<article class=sc><div class=ph>${src(s)?`<img loading=lazy alt="${nm(s)}" src=${src(s)}>`:I(CI[s.cat]||'sparkles','big')}</div><div class=bd><h4>${nm(s)}</h4><div class=mt><span>${I('clock')} ${s.mins} ${t('min')}</span><span>${I('tag')} <b>${money(s.price)}</b></span></div><button class="btn sm" onclick=book(${s.id})>${t('bookNow')}</button></div></article>`);
+ft.innerHTML=O(FT,([i,a,b])=>`<div>${I(i)}<b>${t(a)}</b><small>${t(b)}</small></div>`);
+rv.innerHTML=O(RV,r=>`<div class=rc><span class=q>${I('quote','big')}</span><p>${L=='ar'?r.a:r.e}</p><div class=stars>${I('star').repeat(5)}</div><div><b>${r.n}</b><small>${r.s}</small></div></div>`);
+cg.innerHTML=O(P.branches,b=>`<div class=cc><h4>${I('store')} ${nm(b)}</h4>${b.address?`<p>${I('map-pin')} ${b.address}</p>`:''}${b.phone?`<p>${I('phone')} <span dir=ltr>${b.phone}</span></p>`:''}<p>${I('clock')} ${t('hoursV')}</p><div class=row2><button class="btn sm" onclick="book();W.branch=${b.id};wiz()">${t('bookBranch')}</button>${b.phone?`<a class="btn sm o" href="https://wa.me/${b.phone.replace(/\D/g,'').replace(/^0/,'20')}" target=_blank rel=noopener>${I('message-circle')} ${t('whatsapp')}</a><a class="btn sm o" href="tel:${b.phone}">${I('phone')} ${t('call')}</a>`:''}</div></div>`);
+if(!bv.hidden)wiz()}
+function book(id){W={service:id||(P.services.find(s=>s.cat!='product')||{}).id,branch:(P.branches[0]||{}).id,date:'',time:'',name:'',phone:''};S=id?2:1;show('b');wiz()}
+function wiz(){const st=['stService','stDate','stTime','stInfo','stConfirm'];
 const sl=P.services.filter(s=>s.cat!='product'),sv=sl.find(x=>x.id==W.service)||{},br=P.branches.find(x=>x.id==W.branch)||{};
 const svSel=`<label>${t('reqService')}</label><select onchange="W.service=+this.value">${O(sl,s=>`<option value=${s.id} ${s.id==W.service?'selected':''}>${nm(s)}</option>`)}</select>`;
 const body=[
 ()=>`<label>${t('branch')}</label><select onchange="W.branch=+this.value">${O(P.branches,b=>`<option value=${b.id} ${b.id==W.branch?'selected':''}>${nm(b)}</option>`)}</select>${svSel}`,
 ()=>`${svSel}<label>${t('date')}</label><input type=date value="${W.date}" min="${new Date().toISOString().slice(0,10)}" onchange="W.date=this.value">`,
-()=>`<div class=slots>${O(W.slots||[],x=>`<button class="btn ${x.t==W.time?'':'s'}" ${x.free<=0?'disabled style="opacity:.35;text-decoration:line-through"':''} onclick="W.time='${x.t}';wiz()">${x.t}</button>`)}</div>`,
+()=>`<div class=slots>${O(W.slots||[],x=>`<button class="btn ${x.t==W.time?'':'s'}" ${x.free<=0?'disabled':''} onclick="W.time='${x.t}';wiz()">${x.t}</button>`)}</div>`,
 ()=>`<label>${t('name')}</label><input value="${W.name}" oninput="W.name=this.value"><label>${t('phone')}</label><input type=tel value="${W.phone}" oninput="W.phone=this.value">`,
 ()=>`<div class=sum><p>${I('scissors')} ${nm(sv)} - ${money(sv.price||0)}</p><p>${I('store')} ${nm(br)}</p><p>${I('calendar-days')} ${W.date}</p><p>${I('clock')} ${W.time}</p><p>${I('user')} ${W.name}</p><p>${I('phone')} ${W.phone}</p></div>`][S-1]();
-wz.innerHTML=`<button class=lnk onclick="show('h')">${I('arrow-right')} ${t('cServ')}</button><h2>${I('calendar-days')} ${t('bookTitle')}</h2><p>${t('bookSub')}</p><div class=steps>${O(st,(k,i)=>`<span class="${i+1<S?'dn':i+1==S?'cu':''}"><i>${i+1<S?I('check'):i+1}</i><small>${t(k)}</small></span>`)}</div>${body}<p id=fe style="color:#b33"></p><div class=nv><button class="btn s" onclick=go(-1) ${S==1?'hidden':''}>${I('arrow-right')}</button><button class=btn onclick=go(1)>${I('arrow-left')} ${S==5?t('confirmBooking'):t('next')}</button></div>`}
+wz.innerHTML=`<button class=lnk onclick="show('h')">${I('arrow-right')} ${t('cServ')}</button><h2>${I('calendar-days')} ${t('bookTitle')}</h2><p>${t('bookSub')}</p><div class=steps>${O(st,(k,i)=>`<span class="${i+1<S?'dn':i+1==S?'cu':''}"><i>${i+1<S?I('check'):i+1}</i><small>${t(k)}</small></span>`)}</div>${body}<p id=fe style="color:#B23A32"></p><div class=nv><button class="btn s" onclick=go(-1) ${S==1?'hidden':''}>${I('arrow-right')}</button><button class=btn onclick=go(1)>${I('arrow-left')} ${S==5?t('confirmBooking'):t('next')}</button></div>`}
 async function go(d){if(d>0){const ok=[W.service&&W.branch,W.date,W.time,W.name.trim()&&W.phone.replace(/\D/g,'').length>=10,1][S-1];if(!ok){fe.textContent=t('bad2');return}if(S==5)return send()}S+=d;if(S==3)await slots();wiz()}
 async function slots(){try{W.slots=await api(`slots?branch=${W.branch}&service=${W.service}&date=${W.date}`)}catch(e){W.slots=[]}if(!((W.slots.find(x=>x.t==W.time)||{}).free>0))W.time=''}
-async function send(){try{await api('book',{branch_id:W.branch,service_id:W.service,date:W.date,time:W.time,name:W.name,phone:W.phone});wz.innerHTML=`<div style=text-align:center;padding:3rem><div style=color:#2f8f4f>${I('check','big')}</div><h3>${t('booked')}</h3></div>`;setTimeout(()=>show('h'),2500)}catch(e){if(e.error=='full'){S=3;await slots();wiz();fe.textContent=t('taken')}else fe.textContent=t('bad2')}}
+async function send(){try{await api('book',{branch_id:W.branch,service_id:W.service,date:W.date,time:W.time,name:W.name,phone:W.phone});wz.innerHTML=`<div style=text-align:center;padding:3rem><div style=color:#2F7D55>${I('check','big')}</div><h3>${t('booked')}</h3></div>`;setTimeout(()=>show('h'),2500)}catch(e){if(e.error=='full'){S=3;await slots();wiz();fe.textContent=t('taken')}else fe.textContent=t('bad2')}}
+const links=[...document.querySelectorAll('.lk a')];
+const spy=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.classList.toggle('on',a.hash=='#'+e.target.id))}),{rootMargin:'-45% 0px -50% 0px'});
+['home','services','about','reviews','contact'].forEach(id=>spy.observe(document.getElementById(id)));
 api('public').then(d=>{P=d;applyLang()});
 </script>
