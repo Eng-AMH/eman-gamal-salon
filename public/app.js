@@ -150,6 +150,7 @@ nStations:الأماكن والكراسي|Stations & seats
 seats:عدد الكراسي|Seats
 station:المكان|Station
 addStation:إضافة مكان|Add station
+searchPh:ابحثي عن خدمة|Search for a service
 taken:هذا الموعد اتحجز، اختاري وقت تاني|That slot was just taken, please choose another time`;
 const D={ar:{},en:{}};R.split('\n').forEach(l=>{const i=l.indexOf(':'),[a,e]=l.slice(i+1).split('|');D.ar[l.slice(0,i)]=a;D.en[l.slice(0,i)]=e});
 let L=localStorage.L||'ar';
