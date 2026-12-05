@@ -6,17 +6,18 @@
 --iv:#FAF6EF;--sd:#EFE6DA;--ink:#261915;--mut:#6F5D52;--line:#E2D5C4;
 --ok:#2F7D55;--err:#B23A32;
 --on-dk:#EFE3D3;--on-dk2:#C9B8A4;--on-dk3:#A8957F;--hair:#ffffff1a;
---fd:'Bodoni Moda','Amiri',serif;
---fb:'Jost','Tajawal',system-ui,sans-serif;
---fr:'Aref Ruqaa','Amiri',serif;
+--fd:'Italiana','IBM Plex Sans Arabic',serif;
+--fb:'IBM Plex Sans Arabic',system-ui,sans-serif;
+--fr:'Khallab','IBM Plex Sans Arabic',serif;
 --r:4px;--rb:2px;
 --ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box;margin:0}[hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
-body{font-family:var(--fb);font-size:16px;line-height:1.75;font-weight:400;background:var(--iv);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{font-synthesis:none;font-family:var(--fb);font-size:16px;line-height:1.75;font-weight:400;background:var(--iv);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 body.dk{background:var(--e0);color:var(--on-dk)}
 h1,h2,h3,h4,h5{font-family:var(--fd);font-weight:700;line-height:1.35;letter-spacing:0}
 [lang=en] h1,[lang=en] h2,[lang=en] h3,[lang=en] h4,[lang=en] h5{font-weight:500;line-height:1.2;letter-spacing:-.005em}
+[lang=ar] .sh h2,[lang=ar] .ab h3,[lang=ar] .wz h2{font-family:var(--fr);font-weight:400;line-height:1.6}
 button,input,select{font:inherit;color:inherit}
 .ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;flex:none}.big{width:2.6rem;height:2.6rem;stroke-width:1.2}
 
@@ -50,12 +51,12 @@ button,input,select{font:inherit;color:inherit}
 .sbar input{margin:0;border-radius:999px;background:#1f0e0b;border:1px solid #d3a65f40;color:var(--on-dk);padding:.7em 1.3em}.sbar input::placeholder{color:var(--on-dk3)}
 
 /* hero: salon photograph, calligraphy headline on the trailing side */
-.hero{position:relative;min-height:clamp(470px,38vw,600px);overflow:hidden;display:flex;align-items:center;padding-bottom:84px;background:#3a140e}
-.hero::after{content:'';position:absolute;inset:0;z-index:0;background:url(/img/hero-wide.jpg) left top/cover no-repeat}
+.hero{position:relative;min-height:clamp(330px,26vw,400px);overflow:hidden;display:flex;align-items:center;padding-bottom:64px;background:#3a140e}
+.hero::after{content:'';position:absolute;inset:0;z-index:0;background:url(/img/hero-wide.jpg) left 28%/cover no-repeat}
 [dir=ltr] .hero::after{transform:scaleX(-1)}
 .hero::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(to left,#1f0a07cc 0%,#4a190f55 42%,#1f0a0708 100%)}
 [dir=ltr] .hero::before{background:linear-gradient(to right,#1f0a07cc 0%,#4a190f55 42%,#1f0a0708 100%)}
-.hero .tx{position:relative;z-index:2;margin-inline-start:max(7%,24px);display:grid;gap:.9rem;justify-items:start;max-width:560px;padding:2.5rem 0 1rem}
+.hero .tx{position:relative;z-index:2;margin-inline-start:max(7%,24px);display:grid;gap:.7rem;justify-items:start;max-width:560px;padding:1.5rem 0 .5rem}
 .hero h1{font-size:clamp(2.3rem,4.8vw,3.4rem);color:#FBEEDB;font-weight:500;text-shadow:0 2px 24px #0008}
 [lang=ar] .hero h1{font-family:var(--fr);font-weight:700;font-size:clamp(2.6rem,5.4vw,4rem);line-height:1.5}
 .hero p{color:#EBD9C0;font-size:1.12rem;font-weight:300;text-shadow:0 1px 14px #0008}
@@ -66,14 +67,14 @@ button,input,select{font:inherit;color:inherit}
 /* sections */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .band{padding:92px 20px}.band.alt{background:#260e0a}.wrap{max-width:1140px;margin:auto}
-#services.band{padding-top:0;position:relative;z-index:2;background:linear-gradient(#2b100b,#1f0a07)}
+#services.band{padding-top:1px;margin-top:-34px;position:relative;z-index:2;background:linear-gradient(to bottom,transparent 34px,#2b100b 34px,#1f0a07)}
 .sh{text-align:center;margin-bottom:2.8rem}.sh small{display:none}
 .sh h2{font-size:clamp(1.8rem,3vw,2.5rem);color:#FBEEDB}
 .sh i{display:block;width:56px;height:1px;margin:1.1rem auto 0;background:var(--gold)}
 
 /* category bar: cream capsule overlapping the hero */
-.pills{display:flex;max-width:960px;margin:-36px auto 2.6rem;position:relative;z-index:3;background:linear-gradient(#f8e8d0,#edd4b2);border:1px solid #ffffff3d;border-radius:999px;padding:6px;box-shadow:0 22px 44px -20px #000b}
-.pills button{flex:1;position:relative;border:0;background:transparent;color:#4b2a1a;border-radius:999px;padding:.72rem .8rem;cursor:pointer;display:flex;justify-content:center;gap:.55rem;align-items:center;font-size:.97rem;font-weight:500;transition:background-color .2s,color .2s}
+.pills{display:flex;max-width:960px;margin:0 auto 2.2rem;position:relative;z-index:3;background:linear-gradient(#f8e8d0,#edd4b2);border:1px solid #ffffff3d;border-radius:999px;padding:6px;box-shadow:0 22px 44px -20px #000b}
+.pills button{flex:1;position:relative;border:0;background:transparent;color:#4b2a1a;border-radius:999px;padding:.72rem .8rem;cursor:pointer;display:flex;justify-content:center;gap:.55rem;align-items:center;font-size:.97rem;font-weight:500;white-space:nowrap;transition:background-color .2s,color .2s}
 .pills button .ic{color:var(--gd);width:1.25em;height:1.25em;stroke-width:1.4}
 .pills button+button::before{content:'';position:absolute;inset-block:26%;inset-inline-start:0;width:1px;background:#8f5a2638}
 .pills button.on::before,.pills button.on+button::before{display:none}
