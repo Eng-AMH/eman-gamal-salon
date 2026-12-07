@@ -1,0 +1,62 @@
+
+let P={branches:[],services:[]},cat='',W={},S=1,Q='';
+const toggleSearch=()=>{sb.hidden=!sb.hidden;if(!sb.hidden)q.focus();else{Q='';q.value='';render()}};
+const CI={nails:'hand',makeup:'palette',hair:'scissors',skin:'smile',wax:'wind',spa:'flower-2'};
+const FT=[['award','f1','f1d'],['gem','f2','f2d'],['heart','f3','f3d']];
+/* Replace these sample reviews with real ones from your clients */
+const RV=[]; /* reviews: add REAL customer reviews only, shape {n,s,a,e} */
+const src=s=>safeImg(s.img);
+const show=v=>{document.querySelector('header.nav').classList.remove('open');hv.hidden=v!='h';bv.hidden=v!='b';if(v=='b')scrollTo(0,0)};
+function render(){q.placeholder=t('searchPh');document.querySelectorAll('.lb2').forEach(e=>e.textContent=L=='ar'?'EN':'عربي');cats.innerHTML=O(['all',...Object.keys(CI)],c=>`<button aria-pressed="${c==(cat||'all')}" class="${c==(cat||'all')?'on':''}" data-click=i7 data-a="${esc(JSON.stringify([c=='all'?'':c]))}">${I(CI[c]||'layout-grid')}<span>${t(c)}</span></button>`);
+g.innerHTML=O(P.services.filter(s=>s.cat!='product'&&(!cat||s.cat==cat)&&(!Q||nm(s).toLowerCase().includes(Q.trim().toLowerCase()))),s=>`<article class=sc><div class=ph>${src(s)?`<img loading=lazy alt="${nm(s)}" src="${esc(src(s))}">`:I(CI[s.cat]||'sparkles','big')}</div><div class=bd><h4>${nm(s)}</h4><div class=mt><span>${I('clock')} ${s.mins} ${t('min')}</span><span>${I('tag')} <b>${money(s.price)}</b></span></div><button class="btn sm" data-click=i8 data-a="${esc(JSON.stringify([s.id]))}">${t('bookNow')}</button></div></article>`);
+ft.innerHTML=O(FT,([i,a,b])=>`<div>${I(i)}<b>${t(a)}</b><small>${t(b)}</small></div>`);
+if(!RV.length){document.getElementById('reviews')&&document.getElementById('reviews').remove();document.querySelectorAll('a[href="#reviews"]').forEach(e=>e.remove())}else rv.innerHTML=O(RV,r=>`<div class=rc><span class=q>${I('quote','big')}</span><p>${L=='ar'?r.a:r.e}</p><div class=stars>${I('star').repeat(5)}</div><div><b>${r.n}</b><small>${r.s}</small></div></div>`);
+cg.innerHTML=O(P.branches,b=>`<div class=cc><h4>${nm(b)}</h4>${b.address?`<p>${I('map-pin')} ${esc(b.address)}</p>`:''}${b.phone?`<p>${I('phone')} <span dir=ltr>${esc(b.phone)}</span></p>`:''}<p>${I('clock')} ${t('hoursV')}</p>${b.map_url?`<p>${I('map-pin')} <a href="${esc(b.map_url)}" target=_blank rel=noopener>${t('mapLink')}</a></p>`:''}<div class=row2><button class="btn sm" data-click=i9 data-a="${esc(JSON.stringify([b.id]))}">${t('bookBranch')}</button>${b.phone?`<a class="btn sm o" href="https://wa.me/${esc(b.phone.replace(/\D/g,'').replace(/^0/,'20'))}" target=_blank rel=noopener>${I('message-circle')} ${t('whatsapp')}</a><a class="btn sm o" href="tel:${esc(b.phone)}">${I('phone')} ${t('call')}</a>`:''}</div></div>`);
+const ST=P.settings||{},sl=[[ST.insta,'Instagram'],[ST.fb,'Facebook'],[ST.wa?'https://wa.me/'+ST.wa:'','WhatsApp']].filter(x=>x[0]);soc.innerHTML=sl.length?`<h4>${t('social')}</h4><div class=row2>`+O(sl,([u,n])=>`<a class="btn sm o" href="${esc(u)}" target=_blank rel=noopener>${n}</a>`)+'</div>':'';
+if(!bv.hidden)wiz()}
+function book(id){W={service:id||(P.services.find(s=>s.cat!='product')||{}).id,branch:(P.branches[0]||{}).id,date:'',time:'',name:'',phone:'',cref:crypto.randomUUID(),busy:0};S=1;show('b');wiz()}
+const br0=()=>P.branches.find(x=>x.id==W.branch)||{};
+function wiz(){const st=['stService','stDate','stTime','stInfo','stConfirm'];
+const sl=P.services.filter(s=>s.cat!='product'),sv=sl.find(x=>x.id==W.service)||{},br=P.branches.find(x=>x.id==W.branch)||{};
+const svSel=`<label for=ws>${t('reqService')}</label><select id=ws data-change=i10>${O(sl,s=>`<option value=${s.id} ${s.id==W.service?'selected':''}>${nm(s)}</option>`)}</select>`;
+const body=[
+()=>`<label for=wb>${t('branch')}</label><select id=wb data-change=i11>${O(P.branches,b=>`<option value=${b.id} ${b.id==W.branch?'selected':''}>${nm(b)}</option>`)}</select>${svSel}`,
+()=>`${svSel}<label for=wd>${t('date')}</label><input id=wd type=date value="${esc(W.date)}" min="${cairoDay()}" max="${cairoDay((P.settings||{}).maxdays||60)}" data-change=i12>`,
+()=>`<div class=slots>${O(W.slots||[],x=>`<button aria-pressed="${x.t==W.time}" class="btn ${x.t==W.time?'':'s'}" ${x.free<=0?'disabled':''} data-click=i13 data-a="${esc(JSON.stringify([x.t]))}">${x.t}</button>`)}</div>`,
+()=>`<label for=wn>${t('name')}</label><input id=wn autocomplete=name value="${esc(W.name)}" data-input=i14><label for=wp>${t('phone')}</label><input id=wp type=tel autocomplete=tel value="${esc(W.phone)}" data-input=i15><label class=cons><input type=checkbox ${W.consent?'checked':''} data-change=i16> <span>${t('consent')} <a href=/privacy.html target=_blank rel=noopener>${t('privacy')}</a></span></label>`,
+()=>`<div class=sum><p>${I('scissors')} ${nm(sv)} - ${money(sv.price||0)}</p><p>${I('store')} ${nm(br)}</p><p>${I('calendar-days')} ${esc(W.date)}</p><p>${I('clock')} ${esc(W.time)}</p><p>${I('user')} ${esc(W.name)}</p><p>${I('phone')} ${esc(W.phone)}</p></div>`][S-1]();
+wz.innerHTML=`<button class=lnk data-click=i1>${I('arrow-right')} ${t('cServ')}</button><h2>${I('calendar-days')} ${t('bookTitle')}</h2><p>${t('bookSub')}</p><div class=steps>${O(st,(k,i)=>`<span ${i+1==S?'aria-current=step':''} class="${i+1<S?'dn':i+1==S?'cu':''}"><i>${i+1<S?I('check'):i+1}</i><small>${t(k)}</small></span>`)}</div>${body}<p id=fe role=alert aria-live=polite style="color:#B23A32"></p><div class=nv><button class="btn s" data-click=i17 ${S==1?'hidden':''}>${I('arrow-right')}</button><button class=btn data-click=i18>${I('arrow-left')} ${S==5?t('confirmBooking'):t('next')}</button></div>`}
+async function go(d){if(d>0){const ok=[W.service&&W.branch,W.date,W.time,W.name.trim()&&dg(W.phone).replace(/\D/g,'').length>=10&&W.consent,1][S-1];if(!ok){fe.textContent=t('bad2');return}if(S==5)return send()}S+=d;if(S==3)await slots();wiz()}
+async function slots(){try{W.slots=await api(`slots?branch=${W.branch}&service=${W.service}&date=${esc(W.date)}`)}catch(e){W.slots=[]}if(!((W.slots.find(x=>x.t==W.time)||{}).free>0))W.time=''}
+const getTs=()=>new Promise((res,rej)=>{const k=P&&P.settings&&P.settings.ts;if(!k)return res('');const go=()=>{let d=document.getElementById('tsw');if(!d){d=document.createElement('div');d.id='tsw';d.style.cssText='position:fixed;left:0;right:0;bottom:18%;display:flex;justify-content:center;z-index:9999';document.body.appendChild(d)}d.innerHTML='';window.turnstile.render(d,{sitekey:k,appearance:'interaction-only',callback:x=>res(x),'error-callback':()=>rej(),'timeout-callback':()=>rej()})};if(window.turnstile)go();else{const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.onload=go;s.onerror=()=>rej();document.head.appendChild(s)}});
+async function send(){if(W.busy)return;W.busy=1;document.querySelectorAll('.nv .btn').forEach(b=>b.disabled=true);try{const ts=await getTs().catch(()=>{throw{error:'forbidden'}});const r=await api('book',{ts,branch_id:W.branch,service_id:W.service,date:W.date,time:W.time,name:W.name,phone:dg(W.phone),client_ref:W.cref,consent:true});const wp=waPh(br0().phone),txt=L=='ar'?`أهلاً، أنا ${W.name}. حجزت موعد ${W.date} ${W.time} في ${nm(br0())}. رقم الحجز ${r.ref}. أرجو التأكيد.`:`Hello, I'm ${W.name}. I booked ${W.date} ${W.time} at ${nm(br0())}. Ref ${r.ref}. Please confirm.`;wz.innerHTML=`<div style="text-align:center;padding:3rem"><div style=color:#2F7D55>${I('check','big')}</div><h3>${t('booked')}</h3><p>${t('refNo')}: <b dir=ltr>${esc(r.ref||'')}</b></p><p>${esc(W.date)} ${esc(W.time)}</p><div class=row2 style="justify-content:center">${wp?`<a class="btn" target=_blank rel=noopener href="https://wa.me/${esc(wp)}?text=${encodeURIComponent(txt)}">${I('message-circle')} ${t('waConfirm')}</a>`:''}<a class="btn o" href="/b?r=${encodeURIComponent(r.ref||'')}">${t('manageBk')}</a><button class="btn s" data-click=i1>${t('backHome')}</button></div></div>`}catch(e){W.busy=0;if(e&&e.error=='full'){S=3;await slots();wiz();fe.textContent=t('taken')}else{wiz();fe.textContent=e&&e.error=='rate'?t('busy'):e&&e.error=='bad'?t('bad2'):t('netErr')}}}
+const links=[...document.querySelectorAll('.lk a')];
+const spy=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.classList.toggle('on',a.hash=='#'+e.target.id))}),{rootMargin:'-45% 0px -50% 0px'});
+['home','services','about','reviews','contact'].forEach(id=>spy.observe(document.getElementById(id)));
+const seo=d=>{try{const o=location.origin,s=d.settings||{},same=[s.insta,s.fb].filter(Boolean),dn=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const cl=document.createElement('link');cl.rel='canonical';cl.href=o+'/';document.head.appendChild(cl);
+const g=(d.branches||[]).filter(b=>b.phone||b.address).map(b=>{const x={'@context':'https://schema.org','@type':'BeautySalon',name:'Eman Gamal Beauty Salon - '+(b.name_en||b.name_ar),url:o+'/',image:o+'/img/hero-wide.jpg',areaServed:'Damietta, Egypt'};
+if(b.phone)x.telephone=b.phone;if(b.address)x.address={'@type':'PostalAddress',streetAddress:b.address,addressCountry:'EG'};if(b.map_url)x.hasMap=b.map_url;if(same.length)x.sameAs=same;
+if(b.open_min!=null&&b.close_min!=null)x.openingHoursSpecification=[{'@type':'OpeningHoursSpecification',dayOfWeek:dn.filter((_,i)=>i!=b.off_day),opens:hm(b.open_min),closes:hm(b.close_min)}];return x});
+if(g.length){const e=document.createElement('script');e.type='application/ld+json';e.textContent=JSON.stringify(g).replace(/</g,'\\u003c');document.head.appendChild(e)}}catch(e){}};
+api('public').then(d=>{P=d;applyLang();seo(d)});
+
+/* Event handlers (CSP: no inline handlers). Dispatched by the delegation block in app.js via data-click / data-change / data-input / data-keydown. */
+H.i1=function(event,A){show('h')};/* onclick */
+H.i2=function(event,A){setLang()};/* onclick */
+H.i3=function(event,A){document.querySelector('header.nav').classList.toggle('open')};/* onclick */
+H.i4=function(event,A){toggleSearch()};/* onclick */
+H.i5=function(event,A){book()};/* onclick */
+H.i6=function(event,A){Q=this.value;render()};/* oninput */
+H.i7=function(event,A){cat=A[0];render()};/* onclick */
+H.i8=function(event,A){book(A[0])};/* onclick */
+H.i9=function(event,A){book();W.branch=A[0];wiz()};/* onclick */
+H.i10=function(event,A){W.service=+this.value};/* onchange */
+H.i11=function(event,A){W.branch=+this.value};/* onchange */
+H.i12=function(event,A){W.date=this.value;W.time=''};/* onchange */
+H.i13=function(event,A){W.time=A[0];wiz()};/* onclick */
+H.i14=function(event,A){W.name=this.value};/* oninput */
+H.i15=function(event,A){W.phone=this.value};/* oninput */
+H.i16=function(event,A){W.consent=this.checked};/* onchange */
+H.i17=function(event,A){go(-1)};/* onclick */
+H.i18=function(event,A){go(1)};/* onclick */

@@ -1,0 +1,50 @@
+
+let C={},SV=[],BR=[],BK=[],STF=[],tab=1,me,BID=0;
+const CI={nails:'hand',makeup:'palette',hair:'scissors',skin:'smile',wax:'wind',spa:'flower-2',product:'shopping-bag'};
+const src=s=>safeImg(s.img);
+async function load(){const[p,b,st]=await Promise.all([api('public'),api('bookings'),api('staff').catch(()=>[])]);SV=p.services;BR=p.branches;BK=b;STF=st;sfl()}
+const sfl=()=>{const c=sf.value;sf.innerHTML=`<option value="">${t('staffPick')}</option>`+O(STF,x=>`<option value=${+x.id}>${esc(x.name)}</option>`);sf.value=c};
+const dsc=()=>{const v=+dv.value||0,m=sum();if(v<=0)return 0;return dt.value=='pct'?Math.round(m*Math.min(v,100))/100:Math.min(m,v)};
+guard(['cashier','admin'],async u=>{me=u;await load();BID=u.role=='admin'?(BR[0]&&BR[0].id)||0:u.branch_id;if(u.role=='admin'){bsel.classList.remove('hide');bsel.innerHTML=O(BR,b=>`<option value=${b.id}>${nm(b)}</option>`);bsel.value=BID}app.classList.remove('hide');applyLang();let LP;poll(async()=>{const p=await api('pending');notifyNew(p.pending);const k=p.pending+'/'+p.last;if(k!=LP){LP=k;await load();render()}},45000)});
+const cur=()=>SV.filter(s=>C[s.id]),sum=()=>cur().reduce((a,s)=>a+s.price*C[s.id],0);
+function render(){const b=BR.find(x=>x.id==(me.role=='admin'?BID:me.branch_id)),pend=BK.filter(x=>x.status=='pending').length;
+who.textContent=t(me.role=='admin'?'admin':'cashier')+' - '+me.name+(b&&me.role!='admin'?' ('+nm(b)+')':'');bz.innerHTML=I('receipt')+' '+t('zrep');bd.textContent=pend||'';bd.hidden=!pend;
+t1.className=tab==1?'on':'';t2.className=tab==2?'on':'';t1.innerHTML=I('layout-dashboard')+' '+t('services');t2.innerHTML=I('shopping-bag')+' '+t('product');
+g.innerHTML=O(SV.filter(s=>(s.cat=='product')==(tab==2)),s=>`<button type=button class=tl data-click=c13 data-a="${esc(JSON.stringify([s.id]))}"><div class=ph>${src(s)?`<img src="${esc(src(s))}" alt>`:I(CI[s.cat]||'sparkles','big')}</div><h5>${nm(s)}</h5></button>`);
+ch.innerHTML=I('shopping-cart')+' '+t('cart');
+items.innerHTML=!cur().length?`<div class=em>${I('shopping-cart')}<span>${t('empty')}</span></div>`:O(cur(),s=>`<div class=row><div class=ph style="width:56px;height:56px;border-radius:10px;overflow:hidden">${src(s)?`<img src="${esc(src(s))}" alt>`:I(CI[s.cat])}</div><div class=sp><b>${nm(s)}</b><small>${s.cat=='product'?money(s.price):t('oneSession')}</small><span class=q><button aria-label="+" data-click=c14 data-a="${esc(JSON.stringify([s.id]))}">${I('plus')}</button>${C[s.id]}<button aria-label="-" data-click=c15 data-a="${esc(JSON.stringify([s.id]))}">${I('minus')}</button></span></div><button class=ib aria-label="${t('del')}" data-click=c16 data-a="${esc(JSON.stringify([s.id]))}">${I('x')}</button></div>`);
+tt.textContent=money(sum()-dsc());dt.options[0].text=t('discEgp');dt.options[1].text=t('discPct');dv.placeholder=t('discL');sf.options[0].text=t('staffPick');pm.options[0].text=t('cash');pm.options[1].text=t('card');
+bc.innerHTML=I('trash-2')+' '+t('clear');bp.innerHTML=I('printer')+' '+t('print');bpay.innerHTML=I('credit-card')+' '+t('pay')}
+const mkBook=()=>manualModal({branch:me.role=='admin'?BID:me.branch_id,services:SV,done:async()=>{await load();showBK()}});
+const showBK=()=>modal(`<button class=btn data-click=c17>${I('plus')} ${t('manualBk')}</button><table>${O(BK,x=>`<tr><td>${esc(x.date)} ${esc(x.time)}</td><td>${esc(x.name)}<br>${esc(x.phone)}${x.note?`<br><small>${esc(x.note)}</small>`:''}</td><td>${esc(L=='ar'?x.sa:x.se)}</td><td><select aria-label="${t('cstat')}" data-change=c18 data-a="${esc(JSON.stringify([x.id]))}">${O(['pending','confirmed','done','cancelled','no_show'],s=>`<option value=${s} ${s==x.status?'selected':''}>${t(s)}</option>`)}</select></td></tr>`)}</table>`);
+const chSt=(id,el)=>act(async()=>{await api('bookings',{id,status:el.value},'PATCH');await load();render()},'saved');
+let CR=crypto.randomUUID(),PB=0;
+const bq=()=>me.role=='admin'?'?branch='+BID:'';
+function pr(o){rc.innerHTML=`<h2>EMAN GAMAL</h2><p>${esc(L=='ar'?o.branch_ar:o.branch_en)} · #${esc(o.receipt_no)}</p><p>${new Date(o.created).toLocaleString()}</p><p>${esc(o.cashier||'')} · ${t(o.method)}</p>`+O(o.items,i=>`<p>${esc(L=='ar'?i.a:i.e)} x${i.n} - ${money(i.p*i.n)}</p>`)+(o.discount>0?`<p>${t('discL')}: -${money(o.discount)}</p>`:'')+(o.staff?`<p>${esc(o.staff)}</p>`:'')+`<h3>${t('total')}: ${money(o.total)}</h3>`+(o.status=='void'?'<p>VOID</p>':'')+`<p><small>${t('unofficial')}</small></p>`;print()}
+async function pay(){if(PB)return;const items=Object.entries(C).map(([id,qty])=>({id:+id,qty}));if(!items.length)return;PB=1;try{const dv0=+dv.value||0,o=await api('orders',{items,method:pm.value,client_ref:CR,branch_id:me.role=='admin'?BID:undefined,staff_id:sf.value||undefined,discount:dv0>0?{type:dt.value,value:dt.value=='pct'?Math.min(dv0,100):Math.min(dv0,sum())}:undefined});CR=crypto.randomUUID();C={};dv.value='';sf.value='';render();modal(`<div style=text-align:center><div style=color:#2f8f4f>${I('check','big')}</div><h3>${t('paid')} #${esc(o.receipt_no)}</h3><button class=btn id=rp aria-label="${t('print')}">${I('printer')}</button></div>`);rp.onclick=()=>pr(o)}catch(e){if(e&&e.error=='auth'){location.reload();return}toast(t(errMsg(e)),'err')}PB=0}
+async function today(){const r=await act(()=>api('orders/today'+bq()));if(!r)return;modal(`<table>${O(r,o=>`<tr><td>#${esc(o.receipt_no)}</td><td>${new Date(o.created).toLocaleTimeString()}</td><td>${money(o.total)}${o.status=='void'?' (void)':''}</td><td><button class=btn data-r=${+o.id} aria-label="${t('print')}">${I('printer')}</button></td></tr>`)}</table>`);document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>pr(r.find(x=>x.id==b.dataset.r)))}
+const zrow=(k,a,b)=>`<tr><td>${t(k)}</td><td>${a}</td><td>${b}</td></tr>`;
+let ZR=null;
+async function zr(){ZR=await act(()=>api('zreport'+bq()));if(!ZR)return;const z=ZR;modal(`<div class=zr><h3>${t('zrep')} - ${esc(z.day)}</h3><p>${esc(L=='ar'?z.branch_ar:z.branch_en)}</p><table><tr><th></th><th>${t('ordCount')}</th><th>${t('total')}</th></tr>${zrow('cashTot',z.cash.c,money(z.cash.s))}${zrow('cardTot',z.card.c,money(z.card.s))}<tr><th>${t('total')}</th><th>${z.total.c}</th><th>${money(z.total.s)}</th></tr>${zrow('voidTot',z.void.c,money(z.void.s))}</table><p>${t('firstLast')}: ${z.first?('#'+esc(z.first)+' / #'+esc(z.last)):'-'}</p>${z.byCashier.length?`<h4>${t('byCashier')}</h4><table>${O(z.byCashier,c=>`<tr><td>${esc(c.name||'-')}</td><td>${c.c}</td><td>${money(c.s)}</td></tr>`)}</table>`:''}<div class=acts><button class=btn id=zp>${I('printer')} ${t('print')}</button></div></div>`);zp.onclick=prZ}
+function prZ(){const z=ZR;if(!z)return;rc.innerHTML=`<h2>EMAN GAMAL</h2><p>${t('zrep')} · ${esc(z.day)}</p><p>${esc(L=='ar'?z.branch_ar:z.branch_en)}</p><p>${esc(z.by||'')} · ${new Date(z.printed).toLocaleString()}</p><p>${t('cashTot')}: ${z.cash.c} - ${money(z.cash.s)}</p><p>${t('cardTot')}: ${z.card.c} - ${money(z.card.s)}</p><h3>${t('total')}: ${z.total.c} - ${money(z.total.s)}</h3><p>${t('voidTot')}: ${z.void.c} - ${money(z.void.s)}</p><p>${t('firstLast')}: ${z.first?('#'+esc(z.first)+' / #'+esc(z.last)):'-'}</p>`+O(z.byCashier,c=>`<p>${esc(c.name||'-')}: ${c.c} - ${money(c.s)}</p>`);print()}
+;if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
+
+/* Event handlers (CSP: no inline handlers). Dispatched by the delegation block in app.js via data-click / data-change / data-input / data-keydown. */
+H.c1=function(event,A){BID=+this.value;render()};/* onchange */
+H.c2=function(event,A){setLang()};/* onclick */
+H.c3=function(event,A){showBK()};/* onclick */
+H.c4=function(event,A){out()};/* onclick */
+H.c5=function(event,A){render()};/* onchange */
+H.c6=function(event,A){render()};/* oninput */
+H.c7=function(event,A){tab=1;render()};/* onclick */
+H.c8=function(event,A){tab=2;render()};/* onclick */
+H.c9=function(event,A){pay()};/* onclick */
+H.c10=function(event,A){today()};/* onclick */
+H.c11=function(event,A){zr()};/* onclick */
+H.c12=function(event,A){C={};render()};/* onclick */
+H.c13=function(event,A){C[A[0]]=(C[A[0]]||0)+1;render()};/* onclick */
+H.c14=function(event,A){C[A[0]]++;render()};/* onclick */
+H.c15=function(event,A){C[A[0]]--;if(!C[A[0]])delete C[A[0]];render()};/* onclick */
+H.c16=function(event,A){delete C[A[0]];render()};/* onclick */
+H.c17=function(event,A){mkBook()};/* onclick */
+H.c18=function(event,A){chSt(A[0],this)};/* onchange */

@@ -1,0 +1,84 @@
+# API.md — Eman Gamal Salon (v5.2 = pro v5 + backend v5.1)
+
+Source of truth: `src/worker.js`. Written from the code; **not yet verified on staging**. Base path `/api`, JSON in/out.
+
+## Conventions
+- Writes (POST/PATCH/DELETE): header `content-type: application/json`, same-origin only (else 400 / 403).
+- Auth: cookie `__Host-s` (HttpOnly, Secure, SameSite=Strict, 12h), set by `POST /login`. Roles: `admin`, `cashier` (cashier is locked to its own `branch_id`). `GET /api/me` → `{me:null}` when logged out.
+- Errors: `{"error":"<code>"}` with status: 400 `bad`, 401 `auth`, 403 `forbidden`, 404 `nf`, 409 `conflict` (or `full` for a taken slot), 429 `rate`, 500 `server` (+ `id` to find it in logs).
+- Money: EGP numbers. Dates `YYYY-MM-DD` (Cairo time), times `HH:MM` on a 30-min grid. Phones are normalised to `20XXXXXXXXXX` (Arabic digits accepted).
+- `GET` responses are `no-store` except `/public` (public, 60s).
+
+## Public (no login)
+| Method | Path | Body / query | Success | Errors |
+|---|---|---|---|---|
+| GET | /public | – | `{branches[],services[] (active),settings:{wa,insta,fb,lead,maxdays,cancel_h}}` | – |
+| GET | /slots | `?branch&service&date` | `[{t:"12:00",free:1\|0}]` | 400 |
+| POST | /book | `{branch_id,service_id,date,time,name,phone,consent:true,client_ref?,hp?}` | `{ok:1,ref}` (same `client_ref` → same `ref`) | 400 invalid/no consent/honeypot; 409 `full` (slot taken or number blocked); 429 (5/10min per IP, 3 successful bookings/day per phone) |
+| GET | /mybooking | `?ref&p4` (last 4 phone digits) | `{ref,date,time,status,svc_ar,svc_en,branch_ar,branch_en,bphone,can_cancel,cancel_h}` | 404 on any mismatch; 429 |
+| POST | /mybooking/cancel | `{ref,p4}` | `{ok:1}` | 404; 409 outside cancellation window; 429 |
+| GET | /img/:id | – | image bytes (jpeg/png/webp) | 404 |
+
+## Session
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| POST | /setup | `{token,username,password(>=10),name}` | `{ok:1}` (first admin only) | 404 if SETUP_TOKEN unset; 403 bad token or admin exists; 400 |
+| POST | /login | `{username,password}` | `{ok:1}` + cookie | 401 `bad`; 429 after 5 fails/15min per user+IP **or 20 fails/15min per IP** |
+| POST | /logout | – | `{ok:1}` (invalidates all sessions of that user) | – |
+| GET | /me | – | `{me:{id,name,role,branch_id}\|null}` | – |
+| POST | /me/password | `{old,new(>=10)}` | `{ok:1}` + cookie cleared (log in again) | 400 |
+| GET | /pending | – | `{pending,last}` (heartbeat for shifts) | 401 |
+
+## Bookings (admin; cashier = own branch only)
+| Method | Path | Body / query | Success | Errors |
+|---|---|---|---|---|
+| GET | /bookings | `?status&from&to&q&before&limit(<=200)&branch(admin)` | `[booking+sa,se]` newest first | 401 |
+| PATCH | /bookings | `{id,status}` status ∈ pending\|confirmed\|done\|cancelled\|no_show | `{ok:1}` | 404 not found / other branch; **409 if moving a cancelled/no_show booking back to an active status would exceed the station's seats** |
+| POST | /bookings/manual | `{branch_id(admin),service_id,date,time,name,phone,note?}` | `{ok:1,ref}` (status confirmed) | 400; 409 `full` |
+
+## Orders / cashier (cashier, admin). Admin must pass `branch_id` (body) or `?branch=`
+| Method | Path | Body / query | Success | Errors |
+|---|---|---|---|---|
+| POST | /orders | `{items:[{id,qty 1..99}] (<=40),method:"cash"\|"card",client_ref?}` | `{ok:1,id,receipt_no,items:[{id,n,p,a,e}],total,method,created,status,branch_ar,branch_en,cashier}` | 400 (unknown/inactive service, bad qty). Same `client_ref` returns the same receipt. **`receipt_no` = max+1 per branch, allocated inside the INSERT: no gaps, no duplicates.** |
+| GET | /orders/today | – | `[receipt]` (last 50 of today, Cairo) | 400 |
+| GET | /orders/receipt | `?id` | receipt | 404 |
+| GET | /zreport | `?date(admin)` | `{day,branch_*,cash:{c,s},card:{c,s},total,void,first,last,byCashier[],printed,by}` | 400 |
+| GET | /orders | admin `?before&limit(<=100)` | `[order]` | 403 |
+| POST | /orders/void | admin `{id,reason(>=3)}` | `{ok:1}` | 400; 404 not found / already void |
+
+## Admin only
+| Method | Path | Body | Notes / errors |
+|---|---|---|---|
+| GET/POST | /settings | `{lead 0-1440,maxdays 1-365,cancel_h 0-168,auto 0\|1,retain 0-120,insta,fb (https only),wa}` | 400 on out-of-range |
+| GET | /services | – | all rows |
+| POST | /services | `{id?,cat,station,name_ar,name_en,price 0..1e6,mins int 0..600,img,active}` | `cat` ∈ nails\|makeup\|hair\|skin\|wax\|spa\|product. **New:** `station` must exist (ignored for product); `img` = `/img/<file>.jpg\|png\|webp` or an uploaded image id; 400 otherwise; 404 unknown `id` |
+| DELETE | /services?id | – | soft delete (`active=0`) |
+| GET/POST/DELETE | /stations | POST `{code?,name_ar,name_en,seats:{<branch_id>:n}}` | **New:** `code` ^[a-z0-9_]{1,30}$, names required (<=60), seats 0..50 per branch; DELETE `?code` → 409 if an active service uses it |
+| POST | /branches | `{id?,name_ar,name_en,phone,address,open_min,close_min,off_day,map_url(https)}` | new branch copies stations |
+| GET | /users | – | `{users[],shifts[]}` |
+| POST | /users | `{id?,username(^[\w.-]{3,40}$),name,password(>=10, required on create),role,branch_id,active}` | **New:** cashier needs an existing `branch_id`; admin gets `branch_id=null`; duplicate username → **409** (was 500); unknown `id` → 404; cannot deactivate/demote yourself (409); saving bumps `sv` = that user is logged out |
+| GET | /stats | `?r=7..90` | dashboard numbers |
+| GET | /reports | `?from&to` | revenue by day/branch/method/cashier, top services, bookings by status, no-show rate |
+| GET | /export | `?type=bookings\|orders\|customers&from&to` | CSV (formula-injection safe) |
+| GET | /customers | `?q` | aggregate by phone (max 200) |
+| POST | /customers/meta | `{phone,note,blocked}` | blocked numbers get 409 `full` on /book |
+| GET | /customers/export | `?phone` | CSV for one customer |
+| POST | /customers/erase | `{phone,confirm:true}` | **destructive**: clears name/phone/note on that customer's bookings |
+| POST | /img | `{data: base64 (<=420k chars)}` | `{id}`; jpeg/png/webp by magic bytes |
+
+## Added in pro v5 (kept in v5.2)
+| Method | Path | Body / query | Notes |
+|---|---|---|---|
+| GET | /staff | – | cashier: active only; admin: all |
+| POST | /staff | admin `{id?,name(2..40),comm 0..100,active}` | 404 unknown id |
+| GET/POST/DELETE | /expenses | POST admin `{amount 0..1e6,note(>=2),day?,branch_id?}`; DELETE `?id` | audited |
+| POST | /orders | extra fields: `discount:{type:"pct"\|"egp",value}` (pct<=100, egp<=subtotal else 400), `staff_id` (active staff else 400) | stock-tracked products: 409 if insufficient, restored on void |
+| POST | /services | extra field `stock` (products only; empty = untracked) | |
+| GET | /reports | extra: `discounts`, `expenses`, `byStaff` (sales + commission) | |
+| GET | /robots.txt, /sitemap.xml | – | generated from the request origin |
+| POST | /book | optional `ts` (Turnstile token) | required only when `TURNSTILE_SECRET` is set |
+
+## Migrations plan
+- `0001_init.sql` base schema, `0002_indexes.sql` indexes: idempotent, no data loss, safe on a fresh DB or one already created by the worker. `0003_receipt_unique.sql` unique receipt per branch: **run the duplicate check in the file first** (the worker also creates it at boot and logs `migrate-fail` if it cannot).
+- The worker still applies additive changes at boot; only real failures are logged (`migrate-fail`), not swallowed.
+- **Data-losing (needs Head approval before enabling for a client):** `POST /customers/erase`, and the daily cron when `retain > 0` (erases names/phones of finished bookings older than N months). Financial rows are kept.

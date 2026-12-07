@@ -1,0 +1,105 @@
+# v5 (partial: Batch A, server side)
+F-002 setup needs SETUP_TOKEN (404 if unset), atomic first-admin insert, password >=10
+F-004 role/branch read from DB per request, users.sv revocation, __Host-s cookie, constant-time compare, SECRET fail-closed, last-admin self-lockout blocked
+F-020 status whitelist incl. no_show, 404 on no match
+F-021 date/time/phone/name validation on /api/book
+F-035 uniform errors (401/403/404/409/429), no internal message leaks
+F-040 public/_headers + API security headers
+F-041 image magic-byte check, size cap, no SVG, nosniff
+F-042 uniform-time login, normalized username
+F-043 same-origin + JSON content-type check on writes
+F-050 indexes + users.sv (auto at boot; also migrations/0002_indexes.sql)
+F-003 GET /api/pending (light endpoint), /api/public cached 60s
+app.js: esc() and safeImg() helpers added
+F-001 UI: esc() on all DB/user fields in admin/cashier/index, nm() escaped, images via safeImg + quoted src
+F-002 UI: public /admin links removed; setup form only at /admin#setup and sends token
+F-003 UI: poll() (45-60s, stops when tab hidden, backoff, reload on 401); admin skips refresh while a field is focused
+Batch A leftovers: login lockout (5 fails/15min per user+IP), POST /api/me/password (revokes sessions), admin/cashier poll via light GET /api/pending
+F-021 validation: normPhone (Arabic digits), cleanName, Cairo-time dates, 60-day horizon, 60-min same-day lead, 30-min grid, ends before closing, active non-product service, honeypot hp
+F-022 atomic INSERT with max-concurrency capacity check; fail-closed if station missing; new booking columns + backfill at boot; /api/slots uses same rule; service delete is soft; new branch copies stations
+F-023 rate limit (5 bookings/10min/IP, 3/day/phone -> 429). Turnstile NOT implemented
+F-024 per-branch open_min/close_min/off_day + closures table (API only, no admin UI)
+F-025 wizard: starts at step 1, disabled button while sending, client_ref idempotency, reference number shown, date change resets time, Cairo min/max date, Arabic digits, distinct error messages
+F-030 orders: validated qty 1..99 integer, active+existing services only (else 400), method cash|card, <=40 lines; client_ref idempotency (unique index); per-branch sequential receipt_no (counters); server-built receipt used for printing; GET /api/orders/today + reprint from cashier; 80mm print CSS; POST /api/orders/void (admin, reason required), stats exclude void
+F-045 audit table: booking status, service save, user save, order void, failed login. Service save validated (price/mins/names)
+F-060 fake reviews removed; section and nav link hidden while RV is empty
+F-061 demo services/products not seeded on fresh DB unless SEED_DEMO=1
+F-031/F-032: GET /api/reports (period: revenue by day/branch/method/cashier, top services, bookings by status, no-show rate, voids); GET /api/export CSV (bookings/orders/customers, formula-injection safe, admin only); GET /api/bookings filters (status, from, to, q, before, limit<=200); admin Reports tab
+F-033: shifts last_seen heartbeat via /api/pending; login closes stale open shifts; daily cron closes shifts idle >14h and cleans rate-limit rows
+F-034 (partial): delete confirmations, no_show in status selects, Observability enabled
+F-047: privacy.html + terms.html (DRAFTS, need owner/legal review), consent checkbox in booking step 4, server rejects booking without consent:true
+F-063 (partial): t() falls back to Arabic, nm() falls back to the other language, localStorage.L validated. Duplicate translation keys NOT changed (intended values need owner decision)
+F-080 (partial): meta description + OG tags, static Arabic hero text, noindex meta on admin/cashier, robots.txt, custom 404 page. NOT done: JSON-LD, sitemap.xml, canonical, manifest/icons (need real domain/data)
+F-081 (partial): removed unused hero.jpg and lucide-static dependency
+F-082 (partial): skip link, aria-live on booking errors, modal role=dialog + Esc + focus + safe backdrop click, footer year dynamic
+
+# v5 (partial 2: rest of Batch C)
+F-030(7): GET /api/zreport (Z-report): cash/card counts+totals, voided, first/last receipt, per-cashier; cashier = own branch today, admin = any branch/date; printable 80mm from /cashier; audit zreport.view
+F-030(9): admin can open /cashier and picks the branch (server requires valid branch_id for admin on orders/today/receipt/zreport; cashiers are always forced to their own branch); admin sidebar link to cashier
+F-030: receipt footer "not a tax invoice" note (no tax-compliance claim)
+F-030/F-034: admin Sessions tab: receipt no., status, void button with mandatory reason (modal), paging (keyset, 50/page); GET /api/orders keyset (?before, limit<=100)
+F-031: dashboard "sessions this month" = appointments in the current Cairo month excluding cancelled; chart = appointments per day (last N days + next 7), not created-date in UTC
+F-031/F-032: GET /api/customers (SQL aggregate by phone, search q, no-show count); admin Customers tab no longer derived from last 200 bookings; Bookings tab: status/date/search filters + load more
+F-034: toasts (success/error) + act() wrapper: every admin/cashier action shows result, disables the button while sending, handles 401/403/400/409/429/network; global unhandledrejection toast
+F-034: service form: save disabled while image uploads, image preview + remove, number min/max/step, element lookups scoped to the modal (no window-id collisions); category whitelist on server (categories remain fixed in code: nails, makeup, hair, skin, wax, spa, product)
+F-034: removed dead UI: notification bell, fake Support card, hard-coded "Hello Admin" (now user name), "reports" quick button now opens Reports, Sessions column header fixed
+F-082 (partial): cashier product tiles are real <button>s, aria-labels on icon buttons, alt on images
+
+# v5 (partial 3: Batch D rest)
+F-062: Settings tab: booking policy (min notice, max days ahead, cancellation window, auto-confirm), general WhatsApp number, Instagram/Facebook links (https only) stored in cfg (s.*); per-branch map link, opening/closing time, weekly day off (UI for the existing API). Policy is enforced by /api/book, /api/slots and the wizard date limit. Auto-confirm creates bookings as confirmed.
+F-070: after booking: reference number + "Confirm on WhatsApp" button (wa.me to the branch phone, prefilled text) + link to /b; new public page /b (noindex): lookup by reference + last 4 phone digits, self-cancel inside the cancellation window (GET /api/mybooking, POST /api/mybooking/cancel, rate limited, 404 on mismatch); admin bookings tab: confirmation and reminder wa.me links with ready text (AR/EN) + "Tomorrow's bookings" filter
+F-072: manual booking (walk-in/phone) from admin and cashier via POST /api/bookings/manual: same atomic capacity insert, status confirmed, optional note, ignores the minimum-notice rule, still honours opening hours/day off/closures/30-min grid; cashier is forced to own branch; audit booking.manual
+F-077: new pending bookings trigger a short beep (after first click on the page), toast and "(n)" in the tab title on admin and cashier
+F-082 (partial): login is a real <form> (Enter works, autocomplete username/current-password, aria-labels, role=alert); wizard labels linked with for/id; aria-pressed on time slots and category filters; aria-current=step; manual-booking labels linked. Admin form labels already wrap their inputs (implicitly associated). Contrast: measured the declared palette (body/muted/gold/error text on dark and light surfaces all >= 4.5:1); only the success toast needed a darker green (fixed). Not every ad-hoc inline color was measured.
+Tests: wrangler dev --local API tests (orders, void, Z-report, settings, policy, manual booking, self-cancel) and a headless-Chromium run of setup, login, all admin tabs, settings save, manual booking, public booking wizard, /b manage+cancel, cashier as admin, Z-report: 0 JS errors.
+
+# v5 (partial 4: Batch D rest)
+F-081: banners/hero/logos converted to WebP (hero 239KB -> 64KB desktop, 34KB mobile; abanner 175 -> 74KB; cbanner 80 -> 26KB; logos 111/118 -> 49/54KB), width/height on logos, logo2 lazy+async, preload of the right hero by screen width, originals removed (hero-wide.jpg kept for the OG image because social crawlers are unreliable with WebP).
+F-078: PWA: manifest.webmanifest (site) + cashier.webmanifest (scope /cashier), icons 192/512/maskable, apple-touch-icon, favicon-32, sw.js (shell cache for /cashier; /api/* is never cached or intercepted), registered from the cashier only; _headers: sw.js no-cache.
+F-071: admin 'Day schedule' tab: pick branch + date, grid of stations x hours with booking chips (cancelled/no-show hidden), print (A4-friendly).
+F-073: customers: note + 'block online booking' per phone (table cust, public /api/book answers 409 like a full slot), POST /api/customers/meta; customers list is hardened (ignores erased rows).
+F-047: GET /api/customers/export?phone= (CSV of one customer's bookings), POST /api/customers/erase (needs confirm:true; clears name/phone/note on her bookings, keeps financial rows), setting retain (0-120 months, default 0 = off) + daily cron erasure of finished bookings older than that; all audited (no phone numbers in audit, last 4 digits only).
+Tests: worker run in Node with a node:sqlite D1 shim (wrangler was unavailable offline): setup/login/book/customer meta/block/export/erase/settings bounds/retention cron/auth = 20/20 pass; headless Chromium: index (WebP hero loads), admin day tab, customers note+block, settings retain, cashier service worker registers: 0 console errors, 0 failed requests. Not tested: wrangler dev itself, Lighthouse, real printing, iOS install.
+Not done (Batch E / needs decisions): F-074 staff + commissions, F-076 discounts/stock/expenses, 14 duplicate translation keys, JSON-LD/sitemap/canonical, backup script, final README/DEPLOY_STEPS, package-lock, FONT-LICENSES move, strict CSP.
+
+# v5 FINAL (Batch E)
+Logo: new brand logo (Asset_1.png) -> gold EG monogram for dark UI (admin/cashier/wizard), brown-on-cream favicon/app icons, full lockup kept as logo-full.webp; PWA background color updated.
+F-046: scripts/backup.sh + backup.bat (wrangler d1 export), restore steps in README (+ Time Travel pointer; check retention for your plan).
+F-048: FONT-LICENSES.txt moved from public/fonts to docs/ (no longer published). Khallab file must stay public (browser needs it); do not share the zip.
+F-079: README rewritten (deploy, secrets, domain, backup/restore, Access, owner guide), DEPLOY_STEPS.md, OWNER_TODO.md, .gitignore.
+F-040: added object-src 'none' to CSP.
+Tests (Node + node:sqlite D1 shim, wrangler unavailable offline): 32 acceptance checks pass: setup token/403/second setup refused, 20 concurrent bookings on the last seat -> 1 ok + 19x409, double-confirm = 1 booking, rejects bad time/03:00/past date/no consent/bad branch/bad service/oversize/non-JSON/cross-site, Arabic digits normalised, '<>' stripped from names, qty 0/1.5/9999 and unknown service -> 400, double pay = 1 order (receipt #1), void lowers Z-report revenue, CSV export, 6th failed login -> 429, cashier cannot call admin API and is locked to own branch. Plus customer tests (20/20) and headless Chromium run (0 console errors, 0 failed requests).
+NOT done / decisions: strict CSP (no 'unsafe-inline'): ~95 inline handlers + inline scripts would all need rewriting to event delegation; judged too risky for an optional step, output is escaped (esc/safeImg) and CSP still blocks external scripts/frames. F-074 staff/commissions, F-076 discounts/stock/expenses. 14 duplicate translation keys. JSON-LD/sitemap/canonical (need domain + real data). package-lock.json (needs network: run `npm install` once and commit it). Not run: wrangler dev, Lighthouse, real printer, iOS install, Turnstile (not implemented).
+
+# v5 FINAL (completion pass)
+F-063: 14 duplicate translation keys removed (the later line, which was the one actually rendered, was kept -> no visual change).
+F-043/F-044 SEO: /robots.txt + /sitemap.xml served by the worker from the request origin (run_worker_first), canonical link and BeautySalon JSON-LD built client-side from real branch data (nothing invented).
+F-040 Turnstile: optional, server-verified on POST /api/book when TURNSTILE_SECRET is set; widget loads only when TURNSTILE_SITEKEY is set; CSP allows challenges.cloudflare.com.
+F-074: staff table + admin tab (name, commission %, active), staff chosen per sale at the cashier, receipt shows her name, Reports shows sales and commission due per staff.
+F-076: cashier discounts (EGP/%) validated server-side (<= subtotal, <= 100%), stored on the order, printed on receipt, reported; expenses (add/list/delete, audited) with net income in Reports; product stock (atomic decrement, 409 when insufficient, restored on void and on failed insert).
+Cashier: removed stray duplicated code inside the <script src> tag.
+Tests: customers 20/20, acceptance 32/32, new features 28/28 (discounts incl. bounds, staff, stock oversell/void/5-concurrent, expenses, reports, robots/sitemap, auth), Turnstile 5/5 with a mocked siteverify; headless Chromium: admin day/customers/settings/staff/reports + cashier discount/staff/receipt + service worker + JSON-LD/canonical: 0 console errors, 0 failed requests.
+NOT done (deliberate): strict CSP without 'unsafe-inline' (about 95 inline handlers in hand-written templates; rewriting them blind is a high regression risk for an optional hardening; current CSP still blocks foreign scripts/frames/objects and all dynamic text is escaped). package-lock.json (needs network: run `npm install` once and commit it). Coupons/packages/loyalty and per-booking staff assignment (not in the original scope; staff is per cashier sale). Not run: wrangler dev, Lighthouse, real printer, iOS install, the real Turnstile widget (needs your keys and a public domain).
+
+
+# v5.2 (merge: pro v5 + backend v5.1)
+Base = pro v5 (staff, discounts, expenses, stock, SEO, Turnstile) + all backend v5.1 fixes by Hagar. Nothing from either side was dropped.
+- Bookings PATCH: re-activating a cancelled/no_show booking is capacity-checked (409 if the slot is now full); records status_by/status_at.
+- Orders: receipt_no is allocated inside the INSERT (max+1 per branch) + unique index (branch_id,receipt_no) -> no gaps, no duplicates under concurrency. Replaces the counters-table allocation. Stock is still decremented atomically and restored on a duplicate submit or on void.
+- /api/orders/today: one query (was 1+50); receipts keep discount and staff name.
+- Boot migrations: real failures are logged as `migrate-fail` (duplicate column / already exists are ignored).
+- Validation: users (username pattern, name, cashier needs an existing branch, duplicate -> 409, unknown id -> 404, password != username), services (station must exist, image must be /img/*.jpg|png|webp or an uploaded id, integer minutes, unknown id -> 404; products never carry a station), stations (code pattern, names, seats 0..50). Audit rows are written after validation succeeds.
+- Rate limits: login is also limited per IP (20 fails/15 min); the per-phone daily booking limit counts only successful bookings (invalid attempts no longer burn a customer's quota).
+- Migrations: 0001_init (now includes staff, expenses, discount, staff_id, stock), 0002_indexes (idempotent), 0003_receipt_unique.
+- wrangler.toml: comment corrected (SECRET and SETUP_TOKEN are required secrets, the worker does not generate SECRET).
+- API.md added and extended with staff, expenses, discount, stock, robots/sitemap, Turnstile.
+Tests: 54 integration checks on the merged worker (Node + node:sqlite D1 shim): setup/login, user/station/service validation, booking idempotency, capacity 409 on re-activation, discount + staff on receipts, stock oversell 409 and restore on void, 8 concurrent orders -> contiguous unique receipts, per-user and per-IP login lockout, cashier locked out of admin API, unique receipt index. Frontend scripts pass a syntax check. NOT run: wrangler dev, a real browser, Lighthouse, real printer.
+
+
+# v5.3 (strict script CSP)
+- CSP: `script-src 'self' https://challenges.cloudflare.com` (no 'unsafe-inline'). Inline scripts and every inline event attribute are gone, so injected markup cannot execute script even if an escape was ever missed.
+- 4 inline <script> blocks moved to external files: /home.js (index), /admin.js, /cashier.js, /mybooking.js (b.html). Loaded right after /app.js at the same position as before, so execution order is unchanged.
+- ~95 inline handlers (onclick/onchange/oninput/onkeydown) replaced by event delegation: markup carries data-click / data-change / data-input / data-keydown = handler name and data-a = JSON arguments (built with esc(JSON.stringify(...)), so values are attribute-escaped). A single dispatcher in app.js walks up from the event target like normal bubbling and runs H[name].call(element, event, args). Handler bodies are the original code unchanged (this/event still work); each is listed in the `H` table at the end of its page script. Dynamic add()/ed() helpers in admin now take a handler name + args instead of a code string.
+- sw.js: cache name bumped (shell-v5-2) and /cashier.js added to the offline shell (the cashier page now needs it).
+- Kept on purpose: `style-src 'unsafe-inline'` (about 40 style="" attributes and dynamic styles). It does not allow script execution; removing it is a separate, lower-value change.
+- Tests: tests/ui (Chromium via Playwright, real CSP header, worker as API): setup/login, every admin tab, service/staff/user modals, settings save, language toggles on all 4 pages, public booking wizard end-to-end (booking stored), cashier add/+/-/remove/pay (exactly 1 order), receipt modal backdrop click, today list, /b; negative control proves an injected inline <script> and an injected onclick are blocked; 0 CSP violations and 0 console errors. API suite (npm test) unchanged: 54/54.

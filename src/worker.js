@@ -1,74 +1,1699 @@
-const E=new TextEncoder();
-const J=(d,s=200,h={})=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json',...h}});
-const u64=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
-const sig=async(k,m)=>{const key=await crypto.subtle.importKey('raw',E.encode(k),{name:'HMAC',hash:'SHA-256'},false,['sign']);return u64(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',key,E.encode(m)))))};
-const pbk=async(p,s)=>{const key=await crypto.subtle.importKey('raw',E.encode(p),'PBKDF2',false,['deriveBits']);return u64(String.fromCharCode(...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:E.encode(s),iterations:1e5},key,256))))};
-const ST=[['hair','الشعر والاستشوار','Hair & Dryer',4,2],['nails','الأظافر','Nails',3,2],['makeup','المكياج','Makeup',2,1],['skin','البشرة','Skin',2,1],['wax','إزالة الشعر','Waxing',2,1],['spa','المساج','Massage',2,1]];
-const SV=[['skin','عناية بالبشرة','Skin Care',400,60,'skin'],['hair','خدمات الشعر','Hair Services',350,60,'hair'],['makeup','مكياج احترافي','Professional Makeup',600,90,'makeup'],['nails','خدمات الأظافر','Nail Services',250,60,'nails'],['skin','علاجات متقدمة','Advanced Treatments',700,75,'adv'],['hair','صبغات الشعر','Hair Coloring',550,120,'color'],['spa','مساج واسترخاء','Massage & Relax',500,60,'spa'],['wax','إزالة الشعر','Hair Removal',200,45,'wax']];
-const SCHEMA=["create table cfg(k text primary key,v text)","create table branches(id integer primary key autoincrement,name_ar text,name_en text)",
-"create table stations(id integer primary key autoincrement,branch_id int,code text,name_ar text,name_en text,seats int default 1,unique(branch_id,code))",
-"create table services(id integer primary key autoincrement,cat text,station text,name_ar text,name_en text,price real,mins int,img text,active int default 1)",
-"create table users(id integer primary key autoincrement,username text unique,hash text,salt text,name text,role text,branch_id int,active int default 1)",
-"create table bookings(id integer primary key autoincrement,branch_id int,service_id int,date text,time text,name text,phone text,status text default 'pending',created int)",
-"create table orders(id integer primary key autoincrement,branch_id int,user_id int,items text,total real,method text,created int)",
-"create table shifts(id integer primary key autoincrement,user_id int,branch_id int,in_at int,out_at int)",
-"create table images(id integer primary key autoincrement,mime text,data text)","create index ib on bookings(branch_id,date)",
-"insert into branches(name_ar,name_en) values('دمياط الجديدة','New Damietta'),('كفر سعد','Kafr Saad')",
-...ST.flatMap(([c,a,e,x,y])=>[`insert into stations(branch_id,code,name_ar,name_en,seats) values(1,'${c}','${a}','${e}',${x})`,`insert into stations(branch_id,code,name_ar,name_en,seats) values(2,'${c}','${a}','${e}',${y})`]),
-...SV.map(([c,a,e,p,m,i])=>`insert into services(cat,station,name_ar,name_en,price,mins,img) values('${c}','${c}','${a}','${e}',${p},${m},'/img/${i}.jpg')`),
-"insert into services(cat,name_ar,name_en,price,mins) values('product','شامبو مغذي','Nourishing Shampoo',180,0),('product','كريم ترطيب','Moisturizer',250,0)"];
-let ready,SK;
-const boot=env=>ready||(ready=(async()=>{if(!(await env.DB.prepare("select 1 from sqlite_master where name='cfg'").first()))await env.DB.batch(SCHEMA.map(s=>env.DB.prepare(s)));
-SK=env.SECRET;if(!SK){let r=await env.DB.prepare("select v from cfg where k='secret'").first();if(!r){await env.DB.prepare("insert or ignore into cfg values('secret',?)").bind(crypto.randomUUID()+crypto.randomUUID()).run();r=await env.DB.prepare("select v from cfg where k='secret'").first()}SK=r.v}})().catch(e=>{ready=null;throw e}));
-const mm=t=>{const[h,m]=t.split(':');return +h*60+ +m};
-async function free(q,branch,sid,date){const s=await q('select * from services where id=?',sid).first();if(!s)throw new Error('bad');const code=s.station||s.cat,d=s.mins||30;
-const st=await q('select seats from stations where branch_id=? and code=?',branch,code).first(),cap=st?st.seats:1;
-const bs=(await q("select b.time,coalesce(nullif(sv.mins,0),30) m from bookings b join services sv on sv.id=b.service_id where b.branch_id=? and b.date=? and b.status!='cancelled' and coalesce(sv.station,sv.cat)=?",branch,date,code).all()).results;
-return{left:t=>cap-bs.filter(b=>mm(b.time)<mm(t)+d&&mm(t)<mm(b.time)+b.m).length}}
-export default{async fetch(r,env){const u=new URL(r.url),p=u.pathname;if(!p.startsWith('/api/'))return env.ASSETS.fetch(r);
-try{await boot(env);return await api(r,env,u,p)}catch(e){return J({error:e.message},e.message=='403'?403:500)}}};
-async function api(r,env,u,p){
-const m=r.method,k=m+' '+p,q=(s,...a)=>env.DB.prepare(s).bind(...a);
-const all=async(s,...a)=>(await q(s,...a).all()).results,one=(s,...a)=>q(s,...a).first();
-const B=m=='GET'?{}:await r.json().catch(()=>({}));
-let me=null;const c=(r.headers.get('cookie')||'').match(/s=([^;]+)/);
-if(c){const[a,s]=c[1].split('.');if(s&&s===await sig(SK,a)){const x=JSON.parse(atob(a.replace(/-/g,'+').replace(/_/g,'/')));if(x.exp>Date.now())me=x}}
-const need=(...ro)=>{if(!me||(ro.length&&!ro.includes(me.role)))throw new Error('403')};
-const nU=async()=>(await one('select count(*) n from users')).n;
-const sc=me&&me.role=='admin'?0:me&&me.branch;
-if(k=='GET /api/public')return J({branches:await all('select * from branches'),services:await all('select * from services where active=1')});
-if(k=='GET /api/me'){if(!me)return J({me:null,setup:!(await nU())});return J({me:await one('select id,name,role,branch_id from users where id=?',me.id)})}
-if(k=='POST /api/setup'){if(await nU()||!B.username||!B.password)throw new Error('403');const s=crypto.randomUUID();await q("insert into users(username,hash,salt,name,role) values(?,?,?,?,'admin')",B.username,await pbk(B.password,s),s,B.name||B.username).run();return J({ok:1})}
-if(k=='POST /api/login'){const x=await one('select * from users where username=? and active=1',B.username||'');
-if(!x||await pbk(B.password||'',x.salt)!==x.hash)return J({error:'bad'},401);
-let sid=0;if(x.role!='admin')sid=(await q('insert into shifts(user_id,branch_id,in_at) values(?,?,?)',x.id,x.branch_id,Date.now()).run()).meta.last_row_id;
-const a=u64(JSON.stringify({id:x.id,role:x.role,branch:x.branch_id,sid,exp:Date.now()+432e5}));
-return J({ok:1},200,{'set-cookie':`s=${a}.${await sig(SK,a)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=43200`})}
-if(k=='POST /api/logout'){if(me&&me.sid)await q('update shifts set out_at=? where id=?',Date.now(),me.sid).run();return J({ok:1},200,{'set-cookie':'s=; Path=/; Max-Age=0'})}
-if(k=='POST /api/book'){const{branch_id,service_id,date,time,name,phone}=B;if(!(branch_id&&service_id&&date&&time&&name&&phone))throw new Error('bad');
-if((await free(q,+branch_id,+service_id,date)).left(time)<=0)return J({error:'full'},409);
-await q('insert into bookings(branch_id,service_id,date,time,name,phone,created) values(?,?,?,?,?,?,?)',branch_id,service_id,date,time,String(name).slice(0,80),String(phone).slice(0,20),Date.now()).run();return J({ok:1})}
-if(k=='GET /api/slots'){const g=u.searchParams,f=await free(q,+g.get('branch'),+g.get('service'),g.get('date')),o=[];for(let m=600;m<=1290;m+=30){const t=String(m/60|0).padStart(2,'0')+':'+(m%60?'30':'00');o.push({t,free:f.left(t)})}return J(o)}
-if(k=='GET /api/stations'){need('admin');return J(await all('select * from stations order by code,branch_id'))}
-if(k=='POST /api/stations'){need('admin');const code=B.code||'s'+Date.now().toString(36);await env.DB.batch((await all('select id from branches')).map(b=>q('insert into stations(branch_id,code,name_ar,name_en,seats) values(?,?,?,?,?) on conflict(branch_id,code) do update set name_ar=excluded.name_ar,name_en=excluded.name_en,seats=excluded.seats',b.id,code,B.name_ar,B.name_en,Math.max(0,+(B.seats||{})[b.id]||0))));return J({ok:1})}
-if(k=='DELETE /api/stations'){need('admin');await q('delete from stations where code=?',u.searchParams.get('code')).run();return J({ok:1})}
-if(k=='GET /api/bookings'){need();return J(await all('select b.*,s.name_ar sa,s.name_en se from bookings b left join services s on s.id=b.service_id where (?=0 or b.branch_id=?) order by b.date desc,b.time desc limit 200',sc,sc))}
-if(k=='PATCH /api/bookings'){need();await q('update bookings set status=? where id=? and (?=0 or branch_id=?)',B.status,B.id,sc,sc).run();return J({ok:1})}
-if(k=='POST /api/orders'){need('cashier');const ids=(B.items||[]).map(i=>+i.id);if(!ids.length)throw new Error('bad');
-const rows=await all(`select id,price,name_ar,name_en from services where id in (${ids.map(()=>'?').join()})`,...ids);let tot=0;
-const it=rows.map(s=>{const n=Math.max(1,+B.items.find(i=>i.id==s.id).qty);tot+=n*s.price;return{id:s.id,n,p:s.price,a:s.name_ar,e:s.name_en}});
-await q('insert into orders(branch_id,user_id,items,total,method,created) values(?,?,?,?,?,?)',me.branch,me.id,JSON.stringify(it),tot,B.method=='card'?'card':'cash',Date.now()).run();return J({ok:1,total:tot})}
-if(k=='GET /api/services'){need('admin');return J(await all('select * from services'))}
-if(k=='POST /api/services'){need('admin');const v=[B.cat,B.station||null,B.name_ar,B.name_en,+B.price,+B.mins,B.img||null,B.active?1:0];
-B.id?await q('update services set cat=?,station=?,name_ar=?,name_en=?,price=?,mins=?,img=?,active=? where id=?',...v,B.id).run():await q('insert into services(cat,station,name_ar,name_en,price,mins,img,active) values(?,?,?,?,?,?,?,?)',...v).run();return J({ok:1})}
-if(k=='DELETE /api/services'){need('admin');await q('delete from services where id=?',u.searchParams.get('id')).run();return J({ok:1})}
-if(k=='POST /api/branches'){need('admin');B.id?await q('update branches set name_ar=?,name_en=? where id=?',B.name_ar,B.name_en,B.id).run():await q('insert into branches(name_ar,name_en) values(?,?)',B.name_ar,B.name_en).run();return J({ok:1})}
-if(k=='GET /api/users'){need('admin');return J({users:await all('select id,username,name,role,branch_id,active from users'),shifts:await all('select s.*,u.name from shifts s join users u on u.id=s.user_id order by s.in_at desc limit 40')})}
-if(k=='POST /api/users'){need('admin');const a=[B.username,B.name,B.role=='admin'?'admin':'cashier',B.branch_id||null,B.active?1:0];
-if(B.id){await q('update users set username=?,name=?,role=?,branch_id=?,active=? where id=?',...a,B.id).run();if(B.password){const s=crypto.randomUUID();await q('update users set hash=?,salt=? where id=?',await pbk(B.password,s),s,B.id).run()}}
-else{if(!B.password)throw new Error('bad');const s=crypto.randomUUID();await q('insert into users(username,name,role,branch_id,active,hash,salt) values(?,?,?,?,?,?,?)',...a,await pbk(B.password,s),s).run()}return J({ok:1})}
-if(k=='GET /api/stats'){need('admin');return J({customers:(await one('select count(distinct phone) n from bookings')).n,month:(await one('select count(*) n from bookings where created>?',Date.now()-30*864e5)).n,pending:(await one("select count(*) n from bookings where status='pending'")).n,revenue:(await one('select coalesce(sum(total),0) n from orders')).n,byBranch:await all('select branch_id,sum(total) s,count(*) c from orders group by branch_id'),days:await all("select date(created/1000,'unixepoch') d,count(*) s from bookings where created>? group by d order by d",Date.now()-(+u.searchParams.get('r')||7)*864e5)})}
-if(k=='GET /api/orders'){need('admin');return J(await all('select * from orders order by created desc limit 100'))}
-if(k=='POST /api/img'){need('admin');return J({id:(await q('insert into images(mime,data) values(?,?)',B.mime,B.data).run()).meta.last_row_id})}
-if(m=='GET'&&p.startsWith('/api/img/')){const x=await one('select * from images where id=?',p.slice(9));if(!x)return J({},404);return new Response(Uint8Array.from(atob(x.data),c=>c.charCodeAt(0)),{headers:{'content-type':x.mime,'cache-control':'public,max-age=31536000,immutable'}})}
-return J({error:'nf'},404)}
+const E = new TextEncoder();
+const SH = {
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "cache-control": "no-store",
+};
+const J = (d, s = 200, h = {}) =>
+  new Response(JSON.stringify(d), {
+    status: s,
+    headers: { "content-type": "application/json", ...SH, ...h },
+  });
+const eq = (a, b) => {
+  a = String(a);
+  b = String(b);
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++)
+    d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+};
+const CODES = {
+  400: "bad",
+  401: "auth",
+  403: "forbidden",
+  404: "nf",
+  409: "conflict",
+  429: "rate",
+};
+const u64 = (s) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+const sig = async (k, m) => {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    E.encode(k),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return u64(
+    String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, E.encode(m)))),
+  );
+};
+const pbk = async (p, s) => {
+  const key = await crypto.subtle.importKey("raw", E.encode(p), "PBKDF2", false, ["deriveBits"]);
+  return u64(
+    String.fromCharCode(
+      ...new Uint8Array(
+        await crypto.subtle.deriveBits(
+          { name: "PBKDF2", hash: "SHA-256", salt: E.encode(s), iterations: 1e5 },
+          key,
+          256,
+        ),
+      ),
+    ),
+  );
+};
+const ST = [
+  ["hair", "الشعر والاستشوار", "Hair & Dryer", 4, 2],
+  ["nails", "الأظافر", "Nails", 3, 2],
+  ["makeup", "المكياج", "Makeup", 2, 1],
+  ["skin", "البشرة", "Skin", 2, 1],
+  ["wax", "إزالة الشعر", "Waxing", 2, 1],
+  ["spa", "المساج", "Massage", 2, 1],
+];
+const SV = [
+  ["skin", "عناية بالبشرة", "Skin Care", 400, 60, "skin"],
+  ["hair", "خدمات الشعر", "Hair Services", 350, 60, "hair"],
+  ["makeup", "مكياج احترافي", "Professional Makeup", 600, 90, "makeup"],
+  ["nails", "خدمات الأظافر", "Nail Services", 250, 60, "nails"],
+  ["skin", "علاجات متقدمة", "Advanced Treatments", 700, 75, "adv"],
+  ["hair", "صبغات الشعر", "Hair Coloring", 550, 120, "color"],
+  ["spa", "مساج واسترخاء", "Massage & Relax", 500, 60, "spa"],
+  ["wax", "إزالة الشعر", "Hair Removal", 200, 45, "wax"],
+];
+const SCHEMA = [
+  "create table cfg(k text primary key,v text)",
+  "create table branches(id integer primary key autoincrement,name_ar text,name_en text)",
+  "create table stations(id integer primary key autoincrement,branch_id int,code text,name_ar text,name_en text,seats int default 1,unique(branch_id,code))",
+  "create table services(id integer primary key autoincrement,cat text,station text,name_ar text,name_en text,price real,mins int,img text,active int default 1)",
+  "create table users(id integer primary key autoincrement,username text unique,hash text,salt text,name text,role text,branch_id int,active int default 1)",
+  "create table bookings(id integer primary key autoincrement,branch_id int,service_id int,date text,time text,name text,phone text,status text default 'pending',created int)",
+  "create table orders(id integer primary key autoincrement,branch_id int,user_id int,items text,total real,method text,created int)",
+  "create table shifts(id integer primary key autoincrement,user_id int,branch_id int,in_at int,out_at int)",
+  "create table images(id integer primary key autoincrement,mime text,data text)",
+  "create index ib on bookings(branch_id,date)",
+  "insert into branches(name_ar,name_en) values('دمياط الجديدة','New Damietta'),('كفر سعد','Kafr Saad')",
+  ...ST.flatMap(([c, a, e, x, y]) => [
+    `insert into stations(branch_id,code,name_ar,name_en,seats) values(1,'${c}','${a}','${e}',${x})`,
+    `insert into stations(branch_id,code,name_ar,name_en,seats) values(2,'${c}','${a}','${e}',${y})`,
+  ]),
+  ...SV.map(
+    ([c, a, e, p, m, i]) =>
+      `insert into services(cat,station,name_ar,name_en,price,mins,img) values('${c}','${c}','${a}','${e}',${p},${m},'/img/${i}.jpg')`,
+  ),
+  "insert into services(cat,name_ar,name_en,price,mins) values('product','شامبو مغذي','Nourishing Shampoo',180,0),('product','كريم ترطيب','Moisturizer',250,0)",
+];
+let ready, SK;
+const boot = (env) =>
+  ready ||
+  (ready = (async () => {
+    if (!(await env.DB.prepare("select 1 from sqlite_master where name='cfg'").first()))
+      await env.DB.batch(
+        SCHEMA.filter((s) => env.SEED_DEMO === "1" || !/^insert into services/.test(s)).map((s) =>
+          env.DB.prepare(s),
+        ),
+      );
+    for (const s of [
+      "alter table shifts add column last_seen int",
+      "create table if not exists counters(k text primary key,n int)",
+      "create table if not exists audit(id integer primary key autoincrement,at int,user_id int,action text,entity text,entity_id text,detail text)",
+      "alter table orders add column client_ref text",
+      "alter table orders add column receipt_no int",
+      "alter table orders add column status text default 'paid'",
+      "alter table orders add column void_reason text",
+      "alter table orders add column void_by int",
+      "alter table orders add column void_at int",
+      "alter table orders add column day text",
+      "create unique index if not exists ux_ord_cref on orders(client_ref)",
+      "create index if not exists ix_ord_day on orders(branch_id,day)",
+      "create table if not exists rl2(k text,w int,n int,primary key(k,w))",
+      "create table if not exists closures(branch_id int,date text,reason text,primary key(branch_id,date))",
+      "alter table branches add column open_min int",
+      "alter table branches add column close_min int",
+      "alter table branches add column off_day int",
+      "alter table branches add column map_url text",
+      "alter table bookings add column note text",
+      "alter table bookings add column station text",
+      "alter table bookings add column start_min int",
+      "alter table bookings add column end_min int",
+      "alter table bookings add column ref text",
+      "alter table bookings add column client_ref text",
+      "alter table bookings add column svc_ar text",
+      "alter table bookings add column svc_en text",
+      "alter table bookings add column price real",
+      "alter table bookings add column status_by int",
+      "alter table bookings add column status_at int",
+      "create unique index if not exists ux_bk_ref on bookings(ref)",
+      "create unique index if not exists ux_bk_cref on bookings(client_ref)",
+      "create index if not exists ix_bk_slot on bookings(branch_id,date,station,start_min)",
+      "create table if not exists rl(k text primary key,n int,exp int)",
+      "alter table users add column sv int default 0",
+      "create index if not exists ix_bk_bs on bookings(branch_id,status)",
+      "create index if not exists ix_bk_sc on bookings(status,created)",
+      "create index if not exists ix_bk_ph on bookings(phone)",
+      "create index if not exists ix_bk_day on bookings(date)",
+      "create index if not exists ix_ord_c on orders(created)",
+      "alter table branches add column phone text",
+      "alter table branches add column address text",
+      "create table if not exists cust(phone text primary key,note text,blocked int default 0,upd int)",
+      "create unique index if not exists ux_ord_rcpt on orders(branch_id,receipt_no)",
+      "create table if not exists staff(id integer primary key autoincrement,name text,comm real default 0,active int default 1)",
+      "create table if not exists expenses(id integer primary key autoincrement,day text,branch_id int,amount real,note text,by int,created int)",
+      "create index if not exists ix_exp_day on expenses(day)",
+      "alter table orders add column discount real default 0",
+      "alter table orders add column staff_id int",
+      "alter table services add column stock int",
+    ])
+      try {
+        await env.DB.prepare(s).run();
+      } catch (e) {
+        if (!/duplicate column|already exists/i.test(String(e && e.message)))
+          console.error("migrate-fail", s.slice(0, 80), e && e.message);
+      }
+    await env.DB.prepare(
+      "update bookings set start_min=cast(substr(time,1,2) as int)*60+cast(substr(time,4,2) as int),station=(select coalesce(station,cat) from services where id=bookings.service_id),svc_ar=(select name_ar from services where id=bookings.service_id),svc_en=(select name_en from services where id=bookings.service_id),price=(select price from services where id=bookings.service_id) where start_min is null",
+    ).run();
+    await env.DB.prepare(
+      "update bookings set end_min=start_min+coalesce((select nullif(mins,0) from services where id=bookings.service_id),30) where end_min is null and start_min is not null",
+    ).run();
+    SK = env.SECRET;
+    if (!SK && env.ALLOW_DEV_SECRET !== "1") throw new Error("SECRET not set");
+    if (!SK) {
+      let r = await env.DB.prepare("select v from cfg where k='secret'").first();
+      if (!r) {
+        await env.DB.prepare("insert or ignore into cfg values('secret',?)")
+          .bind(crypto.randomUUID() + crypto.randomUUID())
+          .run();
+        r = await env.DB.prepare("select v from cfg where k='secret'").first();
+      }
+      SK = r.v;
+    }
+  })().catch((e) => {
+    ready = null;
+    throw e;
+  }));
+const TZ = "Africa/Cairo";
+const cairo = (d = new Date()) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value]),
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, min: (+p.hour % 24) * 60 + +p.minute };
+};
+const isDate = (s) =>
+  typeof s == "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+  new Date(s + "T00:00:00Z").toISOString().slice(0, 10) == s;
+const AR = "٠١٢٣٤٥٦٧٨٩",
+  FA = "۰۱۲۳۴۵۶۷۸۹";
+const digits = (s) =>
+  String(s ?? "").replace(/[٠-٩۰-۹]/g, (c) => {
+    const i = AR.indexOf(c);
+    return i >= 0 ? i : FA.indexOf(c);
+  });
+const normPhone = (s) => {
+  let d = digits(s)
+    .replace(/[^\d+]/g, "")
+    .replace(/^\+/, "")
+    .replace(/^00/, "");
+  if (/^0?1[0125]\d{8}$/.test(d)) d = "20" + d.replace(/^0/, "");
+  return /^201[0125]\d{8}$/.test(d) || (/^\d{8,15}$/.test(d) && !/^0/.test(d)) ? d : null;
+};
+const cleanName = (s) =>
+  String(s ?? "")
+    .replace(/[\u0000-\u001f\u007f<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+const MAXDAYS = 60,
+  LEAD = 60,
+  B32 = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
+const mkref = () =>
+  [...crypto.getRandomValues(new Uint8Array(7))].map((b) => B32[b % B32.length]).join("");
+const addDays = (d, n) =>
+  new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const hhmm = (m) => String((m / 60) | 0).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+// max-concurrency check mirrors the atomic INSERT in POST /api/book (INSERT stays authoritative)
+const fits = (bs, s, e, cap) => {
+  if (cap <= 0) return false;
+  const pts = [s, ...bs.filter((b) => b.start_min > s && b.start_min < e).map((b) => b.start_min)];
+  return pts.every((p) => bs.filter((b) => b.start_min <= p && p < b.end_min).length < cap);
+};
+const dayOK = (br, date, min, today, closed, pl) => {
+  if (date < today || date > addDays(today, (pl || { maxdays: MAXDAYS }).maxdays)) return false;
+  if (closed) return false;
+  if (br.off_day != null && new Date(date + "T00:00:00Z").getUTCDay() == br.off_day) return false;
+  return true;
+};
+const slotOK = (br, mins, date, sm, today, nowMin, pl) => {
+  const LEAD = (pl || { lead: 60 }).lead;
+  const o = br.open_min ?? 600,
+    c = br.close_min ?? 1320;
+  if (sm % 30 || sm < o || sm + mins > c) return false;
+  if (date == today && sm < nowMin + LEAD) return false;
+  return true;
+};
+const dg0 = (v) =>
+  String(v ?? "")
+    .replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c))
+    .replace(/[۰-۹]/g, (c) => "۰۱۲۳۴۵۶۷۸۹".indexOf(c))
+    .replace(/\D/g, "");
+const mm = (t) => {
+  const [h, m] = t.split(":");
+  return +h * 60 + +m;
+};
+export default {
+  async scheduled(ev, env, ctx) {
+    const n = Date.now();
+    ctx.waitUntil(
+      (async () => {
+        await env.DB.prepare(
+          "update shifts set out_at=coalesce(last_seen,in_at) where out_at is null and coalesce(last_seen,in_at)<?",
+        )
+          .bind(n - 14 * 36e5)
+          .run();
+        await env.DB.prepare("delete from rl where exp<?").bind(n).run();
+        await env.DB.prepare(
+          "delete from rl2 where (k like 'book:ip:%' and w<?) or (k like 'book:ph:%' and w<?)",
+        )
+          .bind(Math.floor(n / 6e5) - 200, Math.floor(n / 864e5) - 3)
+          .run();
+        const rt = await env.DB.prepare("select v from cfg where k='s.retain'").first(),
+          rm = rt ? +rt.v : 0;
+        if (rm > 0) {
+          await env.DB.prepare(
+            "update bookings set name='—',phone='',note=null where phone!='' and date<? and status in('done','cancelled','no_show')",
+          )
+            .bind(addDays(cairo().date, -30 * rm))
+            .run();
+          await env.DB.prepare(
+            "delete from cust where phone not in(select phone from bookings)",
+          ).run();
+        }
+      })(),
+    );
+  },
+  async fetch(r, env) {
+    const u = new URL(r.url),
+      p = u.pathname;
+    if (p == "/robots.txt")
+      return new Response(
+        "User-agent: *\nDisallow: /admin\nDisallow: /cashier\nDisallow: /api/\nDisallow: /b\nSitemap: " +
+          u.origin +
+          "/sitemap.xml\n",
+        {
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "public, max-age=3600",
+          },
+        },
+      );
+    if (p == "/sitemap.xml")
+      return new Response(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+          ["/", "/privacy", "/terms"]
+            .map((x) => "<url><loc>" + u.origin + x + "</loc></url>")
+            .join("") +
+          "</urlset>",
+        {
+          headers: {
+            "content-type": "application/xml; charset=utf-8",
+            "cache-control": "public, max-age=3600",
+          },
+        },
+      );
+    if (!p.startsWith("/api/")) return env.ASSETS.fetch(r);
+    try {
+      await boot(env);
+      return await api(r, env, u, p);
+    } catch (e) {
+      const c = +e.message;
+      if (CODES[c]) return J({ error: CODES[c] }, c);
+      const id = crypto.randomUUID().slice(0, 8);
+      console.error(id, e);
+      return J({ error: "server", id }, 500);
+    }
+  },
+};
+async function api(r, env, u, p) {
+  const m = r.method,
+    k = m + " " + p,
+    q = (s, ...a) => env.DB.prepare(s).bind(...a);
+  const all = async (s, ...a) => (await q(s, ...a).all()).results,
+    one = (s, ...a) => q(s, ...a).first();
+  const B = m == "GET" ? {} : await r.json().catch(() => ({}));
+  let me = null;
+  const ck = Object.fromEntries(
+    (r.headers.get("cookie") || "").split(/;\s*/).map((x) => {
+      const i = x.indexOf("=");
+      return [x.slice(0, i), x.slice(i + 1)];
+    }),
+  );
+  if (
+    m != "GET" &&
+    (r.headers.get("sec-fetch-site") || "same-origin") != "same-origin" &&
+    !(r.headers.get("sec-fetch-site") == "none")
+  )
+    throw new Error("403");
+  if (m != "GET" && !(r.headers.get("content-type") || "").includes("application/json"))
+    throw new Error("400");
+  if (ck["__Host-s"]) {
+    try {
+      const [a, s] = ck["__Host-s"].split(".");
+      if (s && eq(s, await sig(SK, a))) {
+        const x = JSON.parse(atob(a.replace(/-/g, "+").replace(/_/g, "/")));
+        if (x.exp > Date.now()) {
+          const d = await one("select id,role,branch_id,active,sv from users where id=?", x.id);
+          if (d && d.active == 1 && (d.sv || 0) == (x.sv || 0))
+            me = { ...x, role: d.role, branch: d.branch_id };
+        }
+      }
+    } catch (e) {}
+  }
+  const need = (...ro) => {
+    if (!me || (ro.length && !ro.includes(me.role))) throw new Error(me ? "403" : "401");
+  };
+  const rlw = async (key, ms, lim) => {
+    const w = Math.floor(Date.now() / ms),
+      x = await one(
+        "insert into rl2(k,w,n) values(?,?,1) on conflict(k,w) do update set n=n+1 returning n",
+        key,
+        w,
+      );
+    if (x.n > lim) throw new Error("429");
+  };
+  const aud = (a, e, id, d) =>
+    q(
+      "insert into audit(at,user_id,action,entity,entity_id,detail) values(?,?,?,?,?,?)",
+      Date.now(),
+      me ? me.id : null,
+      a,
+      e,
+      String(id ?? ""),
+      JSON.stringify(d || {}).slice(0, 500),
+    )
+      .run()
+      .catch(() => {});
+  const RSEL =
+    "select o.*,b.name_ar bn_a,b.name_en bn_e,u.name cashier,sf.name staff from orders o left join branches b on b.id=o.branch_id left join users u on u.id=o.user_id left join staff sf on sf.id=o.staff_id";
+  const rfmt = (o) => ({
+    id: o.id,
+    receipt_no: o.receipt_no,
+    items: JSON.parse(o.items),
+    total: o.total,
+    discount: o.discount || 0,
+    staff: o.staff || null,
+    method: o.method,
+    created: o.created,
+    status: o.status || "paid",
+    branch_ar: o.bn_a,
+    branch_en: o.bn_e,
+    cashier: o.cashier,
+  });
+  const rcp = async (id) => rfmt(await one(RSEL + " where o.id=?", id));
+  const CAP = `NOT EXISTS(WITH cur AS(SELECT branch_id bi,date dt,station st,start_min s,end_min e FROM bookings WHERE id=?4),pts(p) AS(SELECT s FROM cur UNION SELECT x.start_min FROM bookings x,cur WHERE x.branch_id=cur.bi AND x.date=cur.dt AND x.station=cur.st AND x.id!=?4 AND x.status NOT IN('cancelled','no_show') AND x.start_min>cur.s AND x.start_min<cur.e)
+SELECT 1 FROM pts,cur WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=cur.bi AND b.date=cur.dt AND b.station=cur.st AND b.id!=?4 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)>=COALESCE((SELECT seats FROM stations WHERE branch_id=cur.bi AND code=cur.st),0))`;
+  const POLD = { lead: 60, maxdays: 60, cancel_h: 4, auto: 0, retain: 0 },
+    NUMK = ["lead", "maxdays", "cancel_h", "auto", "retain"];
+  const gp = async () => {
+    const o = { ...POLD, wa: "", insta: "", fb: "" };
+    for (const x of await all("select k,v from cfg where k like 's.%'")) {
+      const k = x.k.slice(2);
+      o[k] = NUMK.includes(k) ? +x.v : x.v;
+    }
+    return o;
+  };
+  const insBook = (bid, sid, code, date, time, sm, em, name, ph, ref, sv, cr, st, note) =>
+    q(
+      `INSERT INTO bookings(branch_id,service_id,station,date,time,start_min,end_min,name,phone,status,ref,created,svc_ar,svc_en,price,client_ref,note)
+SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?16,?10,?11,?12,?13,?14,?15,?17
+WHERE COALESCE((SELECT seats FROM stations WHERE branch_id=?1 AND code=?3),0)>0
+AND NOT EXISTS(WITH pts(p) AS(SELECT ?6 UNION SELECT start_min FROM bookings WHERE branch_id=?1 AND date=?4 AND station=?3 AND status NOT IN('cancelled','no_show') AND start_min>?6 AND start_min<?7)
+SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND b.date=?4 AND b.station=?3 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)>=(SELECT seats FROM stations WHERE branch_id=?1 AND code=?3))`,
+      bid,
+      sid,
+      code,
+      date,
+      time,
+      sm,
+      em,
+      name,
+      ph,
+      ref,
+      Date.now(),
+      sv.name_ar,
+      sv.name_en,
+      sv.price,
+      cr,
+      st,
+      note,
+    ).run();
+  const nU = async () => (await one("select count(*) n from users")).n;
+  const sc = me && me.role == "admin" ? 0 : me && me.branch;
+  const cbr = async () => {
+    if (me.role != "admin") {
+      if (!me.branch) throw new Error("400");
+      return +me.branch;
+    }
+    const b = +(B.branch_id || u.searchParams.get("branch"));
+    if (!Number.isInteger(b) || b < 1 || !(await one("select id from branches where id=?", b)))
+      throw new Error("400");
+    return b;
+  };
+  if (k == "GET /api/public") {
+    const pls = await gp();
+    return J(
+      {
+        branches: await all("select * from branches"),
+        services: await all("select * from services where active=1"),
+        settings: {
+          wa: pls.wa,
+          insta: pls.insta,
+          fb: pls.fb,
+          lead: pls.lead,
+          maxdays: pls.maxdays,
+          cancel_h: pls.cancel_h,
+          ts: env.TURNSTILE_SITEKEY || "",
+        },
+      },
+      200,
+      { "cache-control": "public, max-age=60" },
+    );
+  }
+  if (k == "GET /api/pending") {
+    need();
+    if (me.sid)
+      await q(
+        "update shifts set last_seen=? where id=? and coalesce(last_seen,0)<?",
+        Date.now(),
+        me.sid,
+        Date.now() - 3e5,
+      ).run();
+    const f = sc ? " and branch_id=" + +sc : "";
+    return J({
+      pending: (await one("select count(*) n from bookings where status='pending'" + f)).n,
+      last: (await one("select coalesce(max(id),0) n from bookings where 1=1" + f)).n,
+    });
+  }
+  if (k == "GET /api/me") {
+    if (!me) return J({ me: null });
+    return J({ me: await one("select id,name,role,branch_id from users where id=?", me.id) });
+  }
+  if (k == "POST /api/setup") {
+    if (!env.SETUP_TOKEN) throw new Error("404");
+    if (!eq(B.token || "", env.SETUP_TOKEN)) throw new Error("403");
+    const un = String(B.username || "")
+        .trim()
+        .toLowerCase(),
+      pw = String(B.password || "");
+    if (!/^[\w.-]{3,40}$/.test(un) || pw.length < 10 || pw.toLowerCase() == un)
+      throw new Error("400");
+    const s = crypto.randomUUID();
+    const x = await q(
+      "insert into users(username,hash,salt,name,role) select ?,?,?,?,'admin' where not exists(select 1 from users)",
+      un,
+      await pbk(pw, s),
+      s,
+      String(B.name || un).slice(0, 80),
+    ).run();
+    if (x.meta.changes != 1) throw new Error("403");
+    return J({ ok: 1 });
+  }
+  if (k == "POST /api/login") {
+    const un = String(B.username || "")
+        .trim()
+        .toLowerCase(),
+      x = await one("select * from users where username=? and active=1", un);
+    const ip = r.headers.get("cf-connecting-ip") || "x",
+      lk = "l:" + un.slice(0, 40) + ":" + ip,
+      ik = "li:" + ip,
+      rl = await one("select n,exp from rl where k=?", lk),
+      ri = await one("select n,exp from rl where k=?", ik);
+    if (rl && rl.exp > Date.now() && rl.n >= 5) throw new Error("429");
+    if (ri && ri.exp > Date.now() && ri.n >= 20) throw new Error("429");
+    const hh = await pbk(String(B.password || "").slice(0, 200), x ? x.salt : "0000-dummy-salt");
+    if (!x || !eq(hh, x.hash)) {
+      await aud("login.fail", "user", un, { ip });
+      for (const key of [lk, ik])
+        await q(
+          "insert into rl(k,n,exp) values(?,1,?) on conflict(k) do update set n=case when exp<? then 1 else n+1 end,exp=?",
+          key,
+          Date.now() + 9e5,
+          Date.now(),
+          Date.now() + 9e5,
+        ).run();
+      return J({ error: "bad" }, 401);
+    }
+    await q("delete from rl where k=?", lk).run();
+    await q(
+      "update shifts set out_at=coalesce(last_seen,in_at) where user_id=? and out_at is null",
+      x.id,
+    ).run();
+    let sid = 0;
+    if (x.role != "admin")
+      sid = (
+        await q(
+          "insert into shifts(user_id,branch_id,in_at) values(?,?,?)",
+          x.id,
+          x.branch_id,
+          Date.now(),
+        ).run()
+      ).meta.last_row_id;
+    const a = u64(
+      JSON.stringify({
+        id: x.id,
+        role: x.role,
+        branch: x.branch_id,
+        sid,
+        sv: x.sv || 0,
+        exp: Date.now() + 432e5,
+      }),
+    );
+    return J({ ok: 1 }, 200, {
+      "set-cookie": `__Host-s=${a}.${await sig(SK, a)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=43200`,
+    });
+  }
+  if (k == "POST /api/me/password") {
+    need();
+    const x = await one("select * from users where id=?", me.id),
+      np = String(B.new || "");
+    if (
+      np.length < 10 ||
+      np.toLowerCase() == x.username ||
+      !eq(await pbk(String(B.old || ""), x.salt), x.hash)
+    )
+      throw new Error("400");
+    const s = crypto.randomUUID();
+    await q(
+      "update users set hash=?,salt=?,sv=coalesce(sv,0)+1 where id=?",
+      await pbk(np, s),
+      s,
+      me.id,
+    ).run();
+    return J({ ok: 1 }, 200, {
+      "set-cookie": "__Host-s=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0",
+    });
+  }
+  if (k == "POST /api/logout") {
+    if (me) await q("update users set sv=coalesce(sv,0)+1 where id=?", me.id).run();
+    if (me && me.sid) await q("update shifts set out_at=? where id=?", Date.now(), me.sid).run();
+    return J({ ok: 1 }, 200, {
+      "set-cookie": "__Host-s=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0",
+    });
+  }
+  if (k == "POST /api/book") {
+    if (B.hp || B.consent !== true) throw new Error("400");
+    if (env.TURNSTILE_SECRET) {
+      const tk = String(B.ts || "");
+      if (!tk || tk.length > 2048) throw new Error("400");
+      const tv = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        body: new URLSearchParams({
+          secret: env.TURNSTILE_SECRET,
+          response: tk,
+          remoteip: r.headers.get("cf-connecting-ip") || "",
+        }),
+      })
+        .then((x) => x.json())
+        .catch(() => null);
+      if (!tv || !tv.success) throw new Error("403");
+    }
+    const ph = normPhone(B.phone),
+      name = cleanName(B.name),
+      bid = +B.branch_id,
+      sid = +B.service_id,
+      date = B.date,
+      time = B.time,
+      cr =
+        typeof B.client_ref == "string" && /^[\w-]{8,64}$/.test(B.client_ref) ? B.client_ref : null;
+    if (!(
+      Number.isInteger(bid) &&
+      bid > 0 &&
+      Number.isInteger(sid) &&
+      sid > 0 &&
+      isDate(date) &&
+      typeof time == "string" &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
+      ph &&
+      name.length >= 2 &&
+      name.length <= 60
+    ))
+      throw new Error("400");
+    if (cr) {
+      const d = await one("select ref from bookings where client_ref=?", cr);
+      if (d) return J({ ok: 1, ref: d.ref });
+    }
+    const bl = await one("select blocked from cust where phone=?", ph);
+    if (bl && bl.blocked) return J({ error: "full" }, 409);
+    const ip = r.headers.get("cf-connecting-ip") || "x";
+    await rlw("book:ip:" + ip, 6e5, 5);
+    const pw = Math.floor(Date.now() / 864e5),
+      pk = await one("select n from rl2 where k=? and w=?", "book:ph:" + ph, pw);
+    if (pk && pk.n >= 3) throw new Error("429");
+    const sv = await one("select * from services where id=? and active=1 and cat!='product'", sid),
+      br = await one("select * from branches where id=?", bid);
+    if (!sv || !br) throw new Error("400");
+    const code = sv.station || sv.cat,
+      mins = sv.mins || 30,
+      sm = mm(time),
+      em = sm + mins,
+      cz = cairo(),
+      cl = await one("select 1 x from closures where branch_id=? and date=?", bid, date);
+    const pl = await gp();
+    if (!dayOK(br, date, sm, cz.date, cl, pl) || !slotOK(br, mins, date, sm, cz.date, cz.min, pl))
+      throw new Error("400");
+    const ref = mkref();
+    const x = await insBook(
+      bid,
+      sid,
+      code,
+      date,
+      time,
+      sm,
+      em,
+      name,
+      ph,
+      ref,
+      sv,
+      cr,
+      pl.auto ? "confirmed" : "pending",
+      null,
+    );
+    if (x.meta.changes != 1) return J({ error: "full" }, 409);
+    await rlw("book:ph:" + ph, 864e5, 3).catch(() => {});
+    return J({ ok: 1, ref });
+  }
+  if (k == "GET /api/slots") {
+    const g = u.searchParams,
+      bid = +g.get("branch"),
+      sid = +g.get("service"),
+      date = g.get("date");
+    if (!(bid > 0 && sid > 0 && isDate(date))) throw new Error("400");
+    const sv = await one("select * from services where id=? and active=1 and cat!='product'", sid),
+      br = await one("select * from branches where id=?", bid);
+    if (!sv || !br) throw new Error("400");
+    const code = sv.station || sv.cat,
+      mins = sv.mins || 30,
+      cz = cairo(),
+      cl = await one("select 1 x from closures where branch_id=? and date=?", bid, date);
+    const st = await one("select seats from stations where branch_id=? and code=?", bid, code),
+      cap = st ? st.seats : 0;
+    const bs = await all(
+        "select start_min,end_min from bookings where branch_id=? and date=? and station=? and status not in('cancelled','no_show')",
+        bid,
+        date,
+        code,
+      ),
+      o = [];
+    const pl = await gp();
+    if (dayOK(br, date, 0, cz.date, cl, pl))
+      for (let m = br.open_min ?? 600; m + mins <= (br.close_min ?? 1320); m += 30)
+        if (slotOK(br, mins, date, m, cz.date, cz.min, pl))
+          o.push({ t: hhmm(m), free: fits(bs, m, m + mins, cap) ? 1 : 0 });
+    return J(o, 200, { "cache-control": "no-store" });
+  }
+  if (k == "GET /api/stations") {
+    need("admin");
+    return J(await all("select * from stations order by code,branch_id"));
+  }
+  if (k == "POST /api/stations") {
+    need("admin");
+    const code = B.code == null || B.code === "" ? "s" + Date.now().toString(36) : String(B.code),
+      na = cleanName(B.name_ar),
+      ne = cleanName(B.name_en);
+    if (
+      !/^[a-z0-9_]{1,30}$/.test(code) ||
+      !na ||
+      !ne ||
+      na.length > 60 ||
+      ne.length > 60 ||
+      typeof B.seats != "object" ||
+      !B.seats
+    )
+      throw new Error("400");
+    await env.DB.batch(
+      (await all("select id from branches")).map((b) =>
+        q(
+          "insert into stations(branch_id,code,name_ar,name_en,seats) values(?,?,?,?,?) on conflict(branch_id,code) do update set name_ar=excluded.name_ar,name_en=excluded.name_en,seats=excluded.seats",
+          b.id,
+          code,
+          na,
+          ne,
+          Math.min(50, Math.max(0, Math.floor(+B.seats[b.id]) || 0)),
+        ),
+      ),
+    );
+    return J({ ok: 1 });
+  }
+  if (k == "DELETE /api/stations") {
+    need("admin");
+    if (!/^[a-z0-9_]{1,30}$/.test(u.searchParams.get("code") || "")) throw new Error("400");
+    if (
+      (
+        await one(
+          "select count(*) n from services where station=? and active=1",
+          u.searchParams.get("code"),
+        )
+      ).n
+    )
+      throw new Error("409");
+    await q("delete from stations where code=?", u.searchParams.get("code")).run();
+    return J({ ok: 1 });
+  }
+  if (k == "GET /api/bookings") {
+    need();
+    const g = u.searchParams,
+      w = [],
+      a = [];
+    if (sc) {
+      w.push("b.branch_id=?");
+      a.push(+sc);
+    } else if (+g.get("branch") > 0) {
+      w.push("b.branch_id=?");
+      a.push(+g.get("branch"));
+    }
+    if (["pending", "confirmed", "done", "cancelled", "no_show"].includes(g.get("status"))) {
+      w.push("b.status=?");
+      a.push(g.get("status"));
+    }
+    if (isDate(g.get("from"))) {
+      w.push("b.date>=?");
+      a.push(g.get("from"));
+    }
+    if (isDate(g.get("to"))) {
+      w.push("b.date<=?");
+      a.push(g.get("to"));
+    }
+    const qs = String(g.get("q") || "")
+      .trim()
+      .slice(0, 40);
+    if (qs) {
+      w.push("(b.name like ? or b.phone like ? or b.ref like ?)");
+      const l = "%" + qs.replace(/[%_]/g, "") + "%";
+      a.push(l, l, l);
+    }
+    if (+g.get("before") > 0) {
+      w.push("b.id<?");
+      a.push(+g.get("before"));
+    }
+    const lim = Math.min(200, Math.max(1, +g.get("limit") || 200));
+    return J(
+      await all(
+        "select b.*,coalesce(s.name_ar,b.svc_ar) sa,coalesce(s.name_en,b.svc_en) se from bookings b left join services s on s.id=b.service_id" +
+          (w.length ? " where " + w.join(" and ") : "") +
+          " order by b.id desc limit " +
+          lim,
+        ...a,
+      ),
+    );
+  }
+  if (k == "PATCH /api/bookings") {
+    need();
+    if (
+      !["pending", "confirmed", "done", "cancelled", "no_show"].includes(B.status) ||
+      !Number.isInteger(+B.id)
+    )
+      throw new Error("400");
+    const x = await q(
+      `update bookings set status=?1,status_by=?2,status_at=?3 where id=?4 and (?5=0 or branch_id=?5) and (status not in('cancelled','no_show') or ?1 in('cancelled','no_show') or ${CAP})`,
+      B.status,
+      me.id,
+      Date.now(),
+      +B.id,
+      sc || 0,
+    ).run();
+    if (!x.meta.changes) {
+      if (
+        await one(
+          "select 1 x from bookings where id=? and (?=0 or branch_id=?)",
+          +B.id,
+          sc || 0,
+          sc || 0,
+        )
+      )
+        throw new Error("409");
+      throw new Error("404");
+    }
+    await aud("booking.status", "booking", B.id, { status: B.status });
+    return J({ ok: 1 });
+  }
+  if (k == "POST /api/orders") {
+    need("cashier", "admin");
+    const br = await cbr();
+    const cr =
+      typeof B.client_ref == "string" && /^[\w-]{8,64}$/.test(B.client_ref) ? B.client_ref : null;
+    if (cr) {
+      const d = await one("select id from orders where client_ref=?", cr);
+      if (d) return J({ ok: 1, ...(await rcp(d.id)) });
+    }
+    if (
+      !Array.isArray(B.items) ||
+      !B.items.length ||
+      B.items.length > 40 ||
+      !["cash", "card"].includes(B.method)
+    )
+      throw new Error("400");
+    const qm = new Map();
+    for (const i of B.items) {
+      const id = +i.id,
+        n = +i.qty;
+      if (!Number.isInteger(id) || id < 1 || !Number.isInteger(n) || n < 1 || n > 99)
+        throw new Error("400");
+      qm.set(id, Math.min(99, (qm.get(id) || 0) + n));
+    }
+    const ids = [...qm.keys()],
+      rows = await all(
+        `select id,price,name_ar,name_en from services where active=1 and id in (${ids.map(() => "?").join()})`,
+        ...ids,
+      );
+    if (rows.length != ids.length) throw new Error("400");
+    let tot = 0;
+    const it = rows.map((x) => {
+      const n = qm.get(x.id);
+      if (!(x.price >= 0)) throw new Error("400");
+      tot += Math.round(n * x.price * 100) / 100;
+      return { id: x.id, n, p: x.price, a: x.name_ar, e: x.name_en };
+    });
+    let dsc = 0;
+    if (B.discount && +B.discount.value > 0) {
+      const dv = +B.discount.value;
+      if (B.discount.type == "pct") {
+        if (dv > 100) throw new Error("400");
+        dsc = Math.round(tot * dv) / 100;
+      } else if (B.discount.type == "egp") {
+        if (dv > tot) throw new Error("400");
+        dsc = Math.round(dv * 100) / 100;
+      } else throw new Error("400");
+    }
+    tot = Math.round((tot - dsc) * 100) / 100;
+    let stf = null;
+    if (B.staff_id) {
+      stf = +B.staff_id;
+      if (
+        !Number.isInteger(stf) ||
+        !(await one("select id from staff where id=? and active=1", stf))
+      )
+        throw new Error("400");
+    }
+    const stk = [];
+    for (const x of it) {
+      const r = await q(
+        "update services set stock=stock-? where id=? and stock is not null and stock>=?",
+        x.n,
+        x.id,
+        x.n,
+      ).run();
+      if (r.meta.changes) stk.push(x);
+      else {
+        const c = await one("select stock from services where id=?", x.id);
+        if (c && c.stock != null) {
+          for (const y of stk)
+            await q("update services set stock=stock+? where id=?", y.n, y.id).run();
+          throw new Error("409");
+        }
+      }
+    }
+    const x = await q(
+      "insert into orders(client_ref,branch_id,user_id,items,total,method,created,day,receipt_no,status,discount,staff_id) values(?,?,?,?,?,?,?,?,(select coalesce(max(receipt_no),0)+1 from orders where branch_id=?),'paid',?,?) on conflict(client_ref) do nothing",
+      cr,
+      br,
+      me.id,
+      JSON.stringify(it),
+      tot,
+      B.method,
+      Date.now(),
+      cairo().date,
+      br,
+      dsc,
+      stf,
+    ).run();
+    if (x.meta.changes != 1)
+      for (const y of stk) await q("update services set stock=stock+? where id=?", y.n, y.id).run();
+    const o =
+      x.meta.changes == 1
+        ? { id: x.meta.last_row_id }
+        : await one("select id from orders where client_ref=?", cr);
+    return J({ ok: 1, ...(await rcp(o.id)) });
+  }
+  if (k == "GET /api/orders/today") {
+    need("cashier", "admin");
+    const br = await cbr();
+    return J(
+      (
+        await all(
+          RSEL + " where o.branch_id=? and o.day=? order by o.id desc limit 50",
+          br,
+          cairo().date,
+        )
+      ).map(rfmt),
+    );
+  }
+  if (k == "GET /api/orders/receipt") {
+    need("cashier", "admin");
+    const br = await cbr();
+    const o = await one(
+      "select id from orders where id=? and branch_id=?",
+      +u.searchParams.get("id"),
+      br,
+    );
+    if (!o) throw new Error("404");
+    return J(await rcp(o.id));
+  }
+  if (k == "POST /api/orders/void") {
+    need("admin");
+    const rs = String(B.reason || "")
+      .trim()
+      .slice(0, 200);
+    if (rs.length < 3 || !Number.isInteger(+B.id)) throw new Error("400");
+    const x = await q(
+      "update orders set status='void',void_reason=?,void_by=?,void_at=? where id=? and coalesce(status,'paid')='paid'",
+      rs,
+      me.id,
+      Date.now(),
+      +B.id,
+    ).run();
+    if (!x.meta.changes) throw new Error("404");
+    const vo = await one("select items from orders where id=?", +B.id);
+    for (const i of JSON.parse(vo.items))
+      await q(
+        "update services set stock=stock+? where id=? and stock is not null",
+        i.n,
+        i.id,
+      ).run();
+    await aud("order.void", "order", B.id, { reason: rs });
+    return J({ ok: 1 });
+  }
+  if (k == "GET /api/zreport") {
+    need("cashier", "admin");
+    const br = await cbr(),
+      dy =
+        me.role == "admin" && isDate(u.searchParams.get("date"))
+          ? u.searchParams.get("date")
+          : cairo().date,
+      w = "branch_id=? and day=?";
+    const pm = await all(
+        "select coalesce(method,'cash') m,count(*) c,coalesce(sum(total),0) s from orders where " +
+          w +
+          " and coalesce(status,'paid')='paid' group by method",
+        br,
+        dy,
+      ),
+      g = (m) => {
+        const x = pm.find((r) => r.m == m);
+        return x ? { c: x.c, s: x.s } : { c: 0, s: 0 };
+      };
+    const vd = await one(
+        "select count(*) c,coalesce(sum(total),0) s from orders where " + w + " and status='void'",
+        br,
+        dy,
+      ),
+      rg = await one("select min(receipt_no) a,max(receipt_no) b from orders where " + w, br, dy),
+      br0 = await one("select name_ar,name_en from branches where id=?", br);
+    const cs = await all(
+      "select u.name,count(*) c,coalesce(sum(o.total),0) s from orders o left join users u on u.id=o.user_id where o.branch_id=? and o.day=? and coalesce(o.status,'paid')='paid' group by o.user_id order by s desc",
+      br,
+      dy,
+    );
+    await aud("zreport.view", "branch", br, { day: dy });
+    return J({
+      day: dy,
+      branch_id: br,
+      branch_ar: br0 && br0.name_ar,
+      branch_en: br0 && br0.name_en,
+      cash: g("cash"),
+      card: g("card"),
+      total: {
+        c: g("cash").c + g("card").c,
+        s: Math.round((g("cash").s + g("card").s) * 100) / 100,
+      },
+      void: vd,
+      first: rg.a,
+      last: rg.b,
+      byCashier: cs,
+      printed: Date.now(),
+      by: (await one("select name from users where id=?", me.id)).name,
+    });
+  }
+  if (k == "GET /api/customers") {
+    need("admin");
+    const qs = String(u.searchParams.get("q") || "")
+        .trim()
+        .slice(0, 40)
+        .replace(/[%_]/g, ""),
+      l = "%" + qs + "%";
+    return J(
+      await all(
+        "select b.phone,max(b.name) name,count(*) n,max(b.date) last,sum(b.status='no_show') ns,sum(b.status='cancelled') cx,c.note,coalesce(c.blocked,0) blocked from bookings b left join cust c on c.phone=b.phone where b.phone!=''" +
+          (qs ? " and (b.name like ? or b.phone like ?)" : "") +
+          " group by b.phone order by max(b.id) desc limit 200",
+        ...(qs ? [l, l] : []),
+      ),
+    );
+  }
+  if (k == "POST /api/customers/meta") {
+    need("admin");
+    const ph = String(B.phone || "");
+    if (!/^\d{8,15}$/.test(ph)) throw new Error("400");
+    const note = String(B.note || "")
+        .trim()
+        .slice(0, 300),
+      bk = B.blocked ? 1 : 0;
+    await q(
+      "insert into cust(phone,note,blocked,upd) values(?,?,?,?) on conflict(phone) do update set note=excluded.note,blocked=excluded.blocked,upd=excluded.upd",
+      ph,
+      note,
+      bk,
+      Date.now(),
+    ).run();
+    await aud("customer.meta", "customer", ph.slice(-4), { blocked: bk });
+    return J({ ok: 1 });
+  }
+  if (k == "GET /api/customers/export") {
+    need("admin");
+    const ph = String(u.searchParams.get("phone") || "");
+    if (!/^\d{8,15}$/.test(ph)) throw new Error("400");
+    const rows = await all(
+        "select ref,date,time,coalesce(svc_en,svc_ar) service,name,phone,status,price,note from bookings where phone=? order by id desc limit 5000",
+        ph,
+      ),
+      h = ["ref", "date", "time", "service", "name", "phone", "status", "price", "note"],
+      cell = (v) => {
+        v = String(v ?? "");
+        if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+        return '"' + v.replace(/"/g, '""') + '"';
+      };
+    await aud("customer.export", "customer", ph.slice(-4), { n: rows.length });
+    return new Response(
+      "\ufeff" + [h.join(","), ...rows.map((r) => h.map((c) => cell(r[c])).join(","))].join("\r\n"),
+      {
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": 'attachment; filename="customer.csv"',
+          ...SH,
+        },
+      },
+    );
+  }
+  if (k == "POST /api/customers/erase") {
+    need("admin");
+    const ph = String(B.phone || "");
+    if (!/^\d{8,15}$/.test(ph) || B.confirm !== true) throw new Error("400");
+    const x = await q("update bookings set name='—',phone='',note=null where phone=?", ph).run();
+    await q("delete from cust where phone=?", ph).run();
+    await aud("customer.erase", "customer", ph.slice(-4), { n: x.meta.changes });
+    return J({ ok: 1, n: x.meta.changes });
+  }
+  if (k == "GET /api/staff") {
+    need("cashier", "admin");
+    return J(
+      await all(
+        "select id,name,comm,active from staff" +
+          (me.role == "admin" ? "" : " where active=1") +
+          " order by active desc,name",
+      ),
+    );
+  }
+  if (k == "POST /api/staff") {
+    need("admin");
+    const nmx = cleanName(B.name),
+      cm = +B.comm;
+    if (nmx.length < 2 || nmx.length > 40 || !(cm >= 0 && cm <= 100)) throw new Error("400");
+    if (B.id) {
+      const x = await q(
+        "update staff set name=?,comm=?,active=? where id=?",
+        nmx,
+        cm,
+        B.active ? 1 : 0,
+        +B.id,
+      ).run();
+      if (!x.meta.changes) throw new Error("404");
+    } else await q("insert into staff(name,comm,active) values(?,?,1)", nmx, cm).run();
+    await aud("staff.save", "staff", B.id || "new", { comm: cm });
+    return J({ ok: 1 });
+  }
+  if (k == "GET /api/expenses") {
+    need("admin");
+    const g = u.searchParams,
+      fr = isDate(g.get("from")) ? g.get("from") : "0000-01-01",
+      to = isDate(g.get("to")) ? g.get("to") : "9999-12-31";
+    return J(
+      await all(
+        "select * from expenses where day>=? and day<=? order by id desc limit 200",
+        fr,
+        to,
+      ),
+    );
+  }
+  if (k == "POST /api/expenses") {
+    need("admin");
+    const am = Math.round(+B.amount * 100) / 100,
+      nt = String(B.note || "")
+        .replace(/[<>]/g, "")
+        .trim()
+        .slice(0, 100),
+      dy = isDate(B.day) ? B.day : cairo().date,
+      bid = +B.branch_id || null;
+    if (
+      !(am > 0 && am <= 1e6) ||
+      nt.length < 2 ||
+      (bid && !(await one("select id from branches where id=?", bid)))
+    )
+      throw new Error("400");
+    await q(
+      "insert into expenses(day,branch_id,amount,note,by,created) values(?,?,?,?,?,?)",
+      dy,
+      bid,
+      am,
+      nt,
+      me.id,
+      Date.now(),
+    ).run();
+    await aud("expense.add", "expense", "new", { am });
+    return J({ ok: 1 });
+  }
+  if (k == "DELETE /api/expenses") {
+    need("admin");
+    const x = await q("delete from expenses where id=?", +u.searchParams.get("id")).run();
+    if (!x.meta.changes) throw new Error("404");
+    await aud("expense.delete", "expense", u.searchParams.get("id"), {});
+    return J({ ok: 1 });
+  }
+  if (k == "GET /api/settings") {
+    need("admin");
+    return J(await gp());
+  }
+  if (k == "POST /api/settings") {
+    need("admin");
+    const n = (v, a, b) => {
+        v = +v;
+        if (!Number.isInteger(v) || v < a || v > b) throw new Error("400");
+        return v;
+      },
+      u2 = (v) => {
+        v = String(v || "").trim();
+        if (v && !/^https:\/\/\S{3,200}$/.test(v)) throw new Error("400");
+        return v;
+      };
+    const o = {
+      lead: n(B.lead, 0, 1440),
+      maxdays: n(B.maxdays, 1, 365),
+      cancel_h: n(B.cancel_h, 0, 168),
+      auto: n(B.auto ? 1 : 0, 0, 1),
+      retain: n(B.retain || 0, 0, 120),
+      insta: u2(B.insta),
+      fb: u2(B.fb),
+      wa: B.wa
+        ? normPhone(B.wa) ||
+          (() => {
+            throw new Error("400");
+          })()
+        : "",
+    };
+    for (const [k2, v] of Object.entries(o))
+      await q(
+        "insert into cfg(k,v) values(?,?) on conflict(k) do update set v=excluded.v",
+        "s." + k2,
+        String(v),
+      ).run();
+    await aud("settings.save", "cfg", "s", o);
+    return J({ ok: 1 });
+  }
+  if (k == "POST /api/bookings/manual") {
+    need("cashier", "admin");
+    const br0 = await cbr(),
+      ph = normPhone(B.phone),
+      name = cleanName(B.name),
+      sid = +B.service_id,
+      date = B.date,
+      time = B.time,
+      note =
+        String(B.note || "")
+          .trim()
+          .slice(0, 200) || null;
+    if (!(
+      Number.isInteger(sid) &&
+      sid > 0 &&
+      isDate(date) &&
+      typeof time == "string" &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
+      ph &&
+      name.length >= 2 &&
+      name.length <= 60
+    ))
+      throw new Error("400");
+    const sv = await one("select * from services where id=? and active=1 and cat!='product'", sid),
+      br = await one("select * from branches where id=?", br0);
+    if (!sv || !br) throw new Error("400");
+    const code = sv.station || sv.cat,
+      mins = sv.mins || 30,
+      sm = mm(time),
+      em = sm + mins,
+      cz = cairo(),
+      cl = await one("select 1 x from closures where branch_id=? and date=?", br0, date),
+      pl = { ...(await gp()), lead: 0 };
+    if (!dayOK(br, date, sm, cz.date, cl, pl) || !slotOK(br, mins, date, sm, cz.date, cz.min, pl))
+      throw new Error("400");
+    const ref = mkref(),
+      x = await insBook(
+        br0,
+        sid,
+        code,
+        date,
+        time,
+        sm,
+        em,
+        name,
+        ph,
+        ref,
+        sv,
+        null,
+        "confirmed",
+        note,
+      );
+    if (x.meta.changes != 1) return J({ error: "full" }, 409);
+    await aud("booking.manual", "booking", ref, { date, time });
+    return J({ ok: 1, ref });
+  }
+  if (k == "GET /api/mybooking" || k == "POST /api/mybooking/cancel") {
+    const g = u.searchParams,
+      ref = String((m == "GET" ? g.get("ref") : B.ref) || "")
+        .toUpperCase()
+        .slice(0, 12),
+      p4 = dg0(m == "GET" ? g.get("p4") : B.p4).slice(-4);
+    await rlw("mb:" + (r.headers.get("cf-connecting-ip") || "x"), 6e5, 30);
+    const b =
+      /^[A-Z0-9]{5,12}$/.test(ref) && /^\d{4}$/.test(p4)
+        ? await one(
+            "select b.*,br.name_ar bn_a,br.name_en bn_e,br.phone bphone from bookings b left join branches br on br.id=b.branch_id where b.ref=?",
+            ref,
+          )
+        : null;
+    if (!b || !eq(String(b.phone || "").slice(-4), p4)) throw new Error("404");
+    const pl = await gp(),
+      cz = cairo(),
+      left =
+        Math.round((Date.parse(b.date + "T00:00:00Z") - Date.parse(cz.date + "T00:00:00Z")) / 6e4) +
+        b.start_min -
+        cz.min,
+      can = ["pending", "confirmed"].includes(b.status) && left >= pl.cancel_h * 60;
+    if (m == "POST") {
+      if (!can) throw new Error("409");
+      const x = await q(
+        "update bookings set status='cancelled',status_at=? where ref=? and status in('pending','confirmed')",
+        Date.now(),
+        ref,
+      ).run();
+      if (!x.meta.changes) throw new Error("409");
+      await aud("booking.selfcancel", "booking", ref, {});
+      return J({ ok: 1 });
+    }
+    return J({
+      ref: b.ref,
+      date: b.date,
+      time: b.time,
+      status: b.status,
+      svc_ar: b.svc_ar,
+      svc_en: b.svc_en,
+      branch_ar: b.bn_a,
+      branch_en: b.bn_e,
+      bphone: b.bphone,
+      can_cancel: can,
+      cancel_h: pl.cancel_h,
+    });
+  }
+  if (k == "GET /api/services") {
+    need("admin");
+    return J(await all("select * from services"));
+  }
+  if (k == "POST /api/services") {
+    need("admin");
+    const na = cleanName(B.name_ar),
+      ne = cleanName(B.name_en),
+      pr = +B.price,
+      mi = +B.mins,
+      id = B.id ? +B.id : 0,
+      stn = B.cat == "product" ? null : B.station ? String(B.station) : null,
+      im = B.img == null || B.img === "" ? null : String(B.img);
+    if (
+      !(
+        ["nails", "makeup", "hair", "skin", "wax", "spa", "product"].includes(B.cat) &&
+        pr >= 0 &&
+        pr <= 1e6 &&
+        Number.isFinite(pr) &&
+        Number.isInteger(mi) &&
+        mi >= 0 &&
+        mi <= 600 &&
+        na &&
+        ne &&
+        na.length <= 80 &&
+        ne.length <= 80 &&
+        (!B.id || (Number.isInteger(id) && id > 0))
+      )
+    )
+      throw new Error("400");
+    if (stn && !(await one("select 1 x from stations where code=?", stn))) throw new Error("400");
+    if (
+      im !== null &&
+      !(
+        /^\/img\/[\w.-]+\.(?:jpe?g|png|webp)$/.test(im) ||
+        (/^\d{1,9}$/.test(im) && (await one("select 1 x from images where id=?", +im)))
+      )
+    )
+      throw new Error("400");
+    if (id && !(await one("select 1 x from services where id=?", id))) throw new Error("404");
+    const v = [B.cat, stn, na, ne, pr, mi, im, B.active ? 1 : 0],
+      stock =
+        B.cat == "product" && B.stock !== "" && B.stock != null
+          ? Math.max(0, Math.min(1e6, Math.floor(+B.stock) || 0))
+          : null;
+    id
+      ? await q(
+          "update services set cat=?,station=?,name_ar=?,name_en=?,price=?,mins=?,img=?,active=?,stock=? where id=?",
+          ...v,
+          stock,
+          id,
+        ).run()
+      : await q(
+          "insert into services(cat,station,name_ar,name_en,price,mins,img,active,stock) values(?,?,?,?,?,?,?,?,?)",
+          ...v,
+          stock,
+        ).run();
+    await aud("service.save", "service", id || "new", { price: pr, active: B.active ? 1 : 0 });
+    return J({ ok: 1 });
+  }
+  if (k == "DELETE /api/services") {
+    need("admin");
+    await q("update services set active=0 where id=?", +u.searchParams.get("id")).run();
+    return J({ ok: 1 });
+  }
+  if (k == "POST /api/branches") {
+    need("admin");
+    if (B.map_url != null && B.map_url !== "" && !/^https:\/\/\S{3,300}$/.test(B.map_url))
+      throw new Error("400");
+    const v = [B.name_ar, B.name_en, B.phone || "", B.address || ""];
+    const hv = [
+      Number.isInteger(+B.open_min) ? +B.open_min : null,
+      Number.isInteger(+B.close_min) ? +B.close_min : null,
+      B.off_day == null || B.off_day === "" ? null : +B.off_day,
+    ];
+    if (B.id) {
+      await q(
+        "update branches set name_ar=?,name_en=?,phone=?,address=?,open_min=coalesce(?,open_min),close_min=coalesce(?,close_min),off_day=?,map_url=coalesce(?,map_url) where id=?",
+        ...v,
+        ...hv,
+        B.map_url == null ? null : B.map_url,
+        B.id,
+      ).run();
+    } else {
+      const n = (
+        await q("insert into branches(name_ar,name_en,phone,address) values(?,?,?,?)", ...v).run()
+      ).meta.last_row_id;
+      await q(
+        "insert into stations(branch_id,code,name_ar,name_en,seats) select ?,code,name_ar,name_en,seats from stations where branch_id=(select min(id) from branches where id!=?)",
+        n,
+        n,
+      ).run();
+    }
+    return J({ ok: 1 });
+  }
+  if (k == "GET /api/users") {
+    need("admin");
+    return J({
+      users: await all("select id,username,name,role,branch_id,active from users"),
+      shifts: await all(
+        "select s.*,u.name from shifts s join users u on u.id=s.user_id order by s.in_at desc limit 40",
+      ),
+    });
+  }
+  if (k == "POST /api/users") {
+    need("admin");
+    const un = String(B.username || "")
+        .trim()
+        .toLowerCase(),
+      nm = cleanName(B.name),
+      role = B.role == "admin" ? "admin" : "cashier",
+      bi = B.branch_id === "" || B.branch_id == null ? null : +B.branch_id,
+      id = B.id ? +B.id : 0;
+    if (
+      !/^[\w.-]{3,40}$/.test(un) ||
+      !nm ||
+      nm.length > 80 ||
+      (B.id && !(Number.isInteger(id) && id > 0))
+    )
+      throw new Error("400");
+    if (
+      role == "cashier" &&
+      !(Number.isInteger(bi) && bi > 0 && (await one("select 1 x from branches where id=?", bi)))
+    )
+      throw new Error("400");
+    if (
+      (B.password && String(B.password).length < 10) ||
+      (!id && !B.password) ||
+      (B.password && String(B.password).toLowerCase() == un)
+    )
+      throw new Error("400");
+    const a = [un, nm, role, role == "admin" ? null : bi, B.active ? 1 : 0];
+    try {
+      if (id) {
+        if (id == me.id && (!B.active || role != "admin")) throw new Error("409");
+        if (!(await one("select 1 x from users where id=?", id))) throw new Error("404");
+        await q(
+          "update users set sv=coalesce(sv,0)+1,username=?,name=?,role=?,branch_id=?,active=? where id=?",
+          ...a,
+          id,
+        ).run();
+        if (B.password) {
+          const s = crypto.randomUUID();
+          await q(
+            "update users set hash=?,salt=? where id=?",
+            await pbk(String(B.password), s),
+            s,
+            id,
+          ).run();
+        }
+      } else {
+        const s = crypto.randomUUID();
+        await q(
+          "insert into users(username,name,role,branch_id,active,hash,salt) values(?,?,?,?,?,?,?)",
+          ...a,
+          await pbk(String(B.password), s),
+          s,
+        ).run();
+      }
+    } catch (e) {
+      if (/UNIQUE/i.test(String(e && e.message))) throw new Error("409");
+      throw e;
+    }
+    await aud("user.save", "user", id || "new", { username: un, role, active: B.active ? 1 : 0 });
+    return J({ ok: 1 });
+  }
+  if (k == "GET /api/stats") {
+    need("admin");
+    return J({
+      customers: (await one("select count(distinct phone) n from bookings")).n,
+      month: (
+        await one(
+          "select count(*) n from bookings where date>=? and date<=? and status!='cancelled'",
+          cairo().date.slice(0, 8) + "01",
+          cairo().date.slice(0, 8) + "31",
+        )
+      ).n,
+      pending: (await one("select count(*) n from bookings where status='pending'")).n,
+      revenue: (
+        await one(
+          "select coalesce(sum(total),0) n from orders where coalesce(status,'paid')='paid'",
+        )
+      ).n,
+      byBranch: await all(
+        "select branch_id,sum(total) s,count(*) c from orders where coalesce(status,'paid')='paid' group by branch_id",
+      ),
+      days: await all(
+        "select date d,count(*) s from bookings where date>=? and date<=? and status!='cancelled' group by date order by date",
+        addDays(cairo().date, -(Math.min(90, +u.searchParams.get("r") || 7) - 1)),
+        addDays(cairo().date, 7),
+      ),
+    });
+  }
+  if (k == "GET /api/reports") {
+    need("admin");
+    const g = u.searchParams,
+      t = cairo().date,
+      to = isDate(g.get("to")) ? g.get("to") : t,
+      fr = isDate(g.get("from")) ? g.get("from") : addDays(to, -29),
+      pd = "coalesce(status,'paid')='paid' and day>=? and day<=?";
+    const top = {};
+    for (const o of await all("select items from orders where " + pd + " limit 5000", fr, to))
+      for (const i of JSON.parse(o.items)) {
+        const k2 = i.a + "|" + i.e;
+        top[k2] = top[k2] || { a: i.a, e: i.e, n: 0, rev: 0 };
+        top[k2].n += i.n;
+        top[k2].rev += i.n * i.p;
+      }
+    const bs = await all(
+        "select status,count(*) n from bookings where date>=? and date<=? group by status",
+        fr,
+        to,
+      ),
+      done = bs.filter((x) => ["done", "no_show"].includes(x.status)).reduce((a, x) => a + x.n, 0),
+      ns = (bs.find((x) => x.status == "no_show") || { n: 0 }).n;
+    return J({
+      from: fr,
+      to,
+      total: await one(
+        "select coalesce(sum(total),0) n,count(*) c from orders where " + pd,
+        fr,
+        to,
+      ),
+      byDay: await all(
+        "select day d,sum(total) s,count(*) c from orders where " +
+          pd +
+          " group by day order by day",
+        fr,
+        to,
+      ),
+      byBranch: await all(
+        "select branch_id,sum(total) s,count(*) c from orders where " + pd + " group by branch_id",
+        fr,
+        to,
+      ),
+      byMethod: await all(
+        "select method,sum(total) s,count(*) c from orders where " + pd + " group by method",
+        fr,
+        to,
+      ),
+      byCashier: await all(
+        "select user_id,sum(total) s,count(*) c from orders where " + pd + " group by user_id",
+        fr,
+        to,
+      ),
+      voided: (
+        await one("select count(*) n from orders where status='void' and day>=? and day<=?", fr, to)
+      ).n,
+      discounts: (await one("select coalesce(sum(discount),0) n from orders where " + pd, fr, to))
+        .n,
+      expenses: await one(
+        "select coalesce(sum(amount),0) n,count(*) c from expenses where day>=? and day<=?",
+        fr,
+        to,
+      ),
+      byStaff: await all(
+        "select s.id,s.name,s.comm,coalesce(sum(o.total),0) s,count(o.id) c from orders o join staff s on s.id=o.staff_id where " +
+          pd
+            .replace(/status/, "o.status")
+            .replace("day>=?", "o.day>=?")
+            .replace("day<=?", "o.day<=?") +
+          " group by s.id order by 4 desc",
+        fr,
+        to,
+      ),
+      top: Object.values(top)
+        .sort((x, y) => y.rev - x.rev)
+        .slice(0, 10),
+      bookings: bs,
+      noShowRate: done ? ns / done : 0,
+    });
+  }
+  if (k == "GET /api/export") {
+    need("admin");
+    const g = u.searchParams,
+      ty = g.get("type"),
+      fr = isDate(g.get("from")) ? g.get("from") : "0000-01-01",
+      to = isDate(g.get("to")) ? g.get("to") : "9999-12-31";
+    let h, rows;
+    if (ty == "bookings") {
+      h = [
+        "ref",
+        "date",
+        "time",
+        "branch_id",
+        "service",
+        "name",
+        "phone",
+        "status",
+        "price",
+        "created",
+      ];
+      rows = (
+        await all(
+          "select ref,date,time,branch_id,coalesce(svc_en,svc_ar) service,name,phone,status,price,created from bookings where date>=? and date<=? order by id desc limit 20000",
+          fr,
+          to,
+        )
+      ).map((r) => ({ ...r, created: new Date(r.created).toISOString() }));
+    } else if (ty == "orders") {
+      h = ["receipt_no", "day", "branch_id", "method", "total", "status", "void_reason"];
+      rows = await all(
+        "select receipt_no,day,branch_id,method,total,coalesce(status,'paid') status,void_reason from orders where coalesce(day,'0')>=? and coalesce(day,'0')<=? order by id desc limit 20000",
+        fr,
+        to,
+      );
+    } else if (ty == "customers") {
+      h = ["phone", "name", "bookings", "last_date"];
+      rows = await all(
+        "select phone,max(name) name,count(*) bookings,max(date) last_date from bookings group by phone order by last_date desc limit 20000",
+      );
+    } else throw new Error("400");
+    const cell = (v) => {
+      v = String(v ?? "");
+      if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+      return '"' + v.replace(/"/g, '""') + '"';
+    };
+    await aud("export", ty, "", { fr, to });
+    return new Response(
+      "\ufeff" + [h.join(","), ...rows.map((r) => h.map((c) => cell(r[c])).join(","))].join("\r\n"),
+      {
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="${ty}.csv"`,
+          ...SH,
+        },
+      },
+    );
+  }
+  if (k == "GET /api/orders") {
+    need("admin");
+    const bf = +u.searchParams.get("before") || 0,
+      lim = Math.min(100, Math.max(1, +u.searchParams.get("limit") || 50));
+    return J(
+      await all(
+        "select * from orders" + (bf > 0 ? " where id<?" : "") + " order by id desc limit " + lim,
+        ...(bf > 0 ? [bf] : []),
+      ),
+    );
+  }
+  if (k == "POST /api/img") {
+    need("admin");
+    const d = String(B.data || "").replace(/^data:[^,]*,/, "");
+    if (d.length > 420000 || !/^[A-Za-z0-9+/=]+$/.test(d)) throw new Error("400");
+    const h = atob(d.slice(0, 16)),
+      b = [...h].map((c) => c.charCodeAt(0));
+    const mime =
+      b[0] == 0xff && b[1] == 0xd8
+        ? "image/jpeg"
+        : b[0] == 0x89 && h.slice(1, 4) == "PNG"
+          ? "image/png"
+          : h.slice(0, 4) == "RIFF" && atob(d.slice(0, 16)).slice(8, 12) == "WEBP"
+            ? "image/webp"
+            : null;
+    if (!mime) throw new Error("400");
+    return J({
+      id: (await q("insert into images(mime,data) values(?,?)", mime, d).run()).meta.last_row_id,
+    });
+  }
+  if (m == "GET" && p.startsWith("/api/img/")) {
+    const x = await one("select * from images where id=?", p.slice(9));
+    if (!x) return J({}, 404);
+    return new Response(
+      Uint8Array.from(atob(x.data), (c) => c.charCodeAt(0)),
+      {
+        headers: {
+          "content-type": ["image/jpeg", "image/png", "image/webp"].includes(x.mime)
+            ? x.mime
+            : "application/octet-stream",
+          "x-content-type-options": "nosniff",
+          "content-disposition": "inline",
+          "cache-control": "public,max-age=31536000,immutable",
+        },
+      },
+    );
+  }
+  return J({ error: "nf" }, 404);
+}

@@ -1,0 +1,27 @@
+- Fill branch phones/addresses, real prices, real reviews, social links.
+- The demo services/prices/products are no longer seeded on a fresh database (set SEED_DEMO=1 only for a demo). Add real services in /admin. Existing databases keep their current data: review/delete demo services there.
+- Stations (chairs per branch) are still sample values (hair 4/2, nails 3/2, others 2/1): correct them in the Stations tab.
+- Reviews section is hidden until real reviews are added to RV in public/index.html.
+- Receipt shows no tax data; check e-invoicing/tax duties with an accountant.
+- Branch phone/address, opening hours/off day (POST /api/branches open_min, close_min, off_day).
+- Privacy/terms pages are drafts: review with a lawyer (Egypt PDPL 151/2020), fill the cancellation policy in terms.html.
+- For local SEO provide: domain, branch addresses/phones/hours/map links, social links, then JSON-LD (BeautySalon), sitemap.xml and canonical can be added.
+- Duplicate translation keys (skin, all, hair, nails, makeup, ...): decide the intended Arabic/English label for filters vs headings.
+- Z-report is a printout of the system's own records for the day (cash/card/void). It is not a cash-drawer count and not a tax report.
+- Service categories are still fixed in code (nails, makeup, hair, skin, wax, spa, product); adding a new category needs a code change.
+- Settings tab: set the booking policy, the general WhatsApp number and social links; for each branch set phone, map link, opening hours and day off. WhatsApp buttons only appear for branches that have a phone number.
+- Auto-confirm is OFF by default (new bookings stay pending until confirmed). WhatsApp messages are sent manually through wa.me links (no automatic sending).
+- Still needs your data: real customer reviews (none are shown/invented).
+- Logo: built from your Asset_1.png. Dark screens use a gold recolor of the EG monogram (public/img/logo.webp); app/favicon icons are the brown monogram on cream; the full brown lockup is public/img/logo-full.webp (not used on pages yet). Send an SVG/vector if you want sharper print/OG images.
+- Data retention: Settings > 'Booking data retention (months)'. Default 0 = never delete. When set, the daily cron erases names/phones from finished bookings older than that. Choose the period after legal review (Egypt PDPL 151/2020). Admin can also export or erase one customer from the Customers tab.
+- A blocked number gets the same 'slot taken' answer as a full slot on the public site (staff can still create manual bookings for it).
+- Install the cashier as an app: open /cashier in Chrome/Edge > 'Install'. Only the screen shell is cached; orders always need internet.
+- Social-share image (og:image) is still hero-wide.jpg; provide a 1200x630 branded image if you want the logo in link previews.
+- Backups: run scripts/backup.sh weekly and keep the .sql private.
+- SEO is automatic now: /robots.txt and /sitemap.xml are generated from the domain the site is opened on; canonical + JSON-LD (BeautySalon per branch) are built from the branch data you enter in the admin (phone, address, hours, map, socials). Fill the branch data to get rich results. No ratings/prices are published.
+- Turnstile (optional bot protection for public booking): create a Turnstile widget in Cloudflare, then `npx wrangler secret put TURNSTILE_SECRET` and add var TURNSTILE_SITEKEY (public) in wrangler.toml [vars] or the dashboard. Off until both are set. If Cloudflare is unreachable while on, bookings are refused (fail-closed).
+- Staff (الخبيرات) are chosen at the cashier per sale (not in the customer booking wizard). Commission = % of the sale total after discount, shown in Reports for the chosen date range.
+- Discounts: cashier only (EGP or %), shown on the receipt and subtracted from revenue. Reports show total discounts.
+- Expenses: Reports tab (date, optional branch, amount, description). Net = revenue - expenses.
+- Stock: set a number on a PRODUCT in the service form (empty = not tracked). Sales decrement it, a sale beyond stock is refused, voiding restores it. Stock is shared by all branches.
+- Translation: the 14 duplicate keys were resolved by keeping the wording that was already shown on the site (no visible change). Edit the single remaining line per key in public/app.js if you want different wording.
