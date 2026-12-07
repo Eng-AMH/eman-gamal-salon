@@ -212,4 +212,5 @@ button.tl{font:inherit;color:inherit;padding:0;width:100%;display:block}
 
 @media(max-width:700px){.hero::after{background-image:url(/img/hero-wide-1200.webp)}}
 .dayg{border-collapse:collapse;min-width:900px;width:100%}.dayg th,.dayg td{border:1px solid var(--hair);padding:.3rem .4rem;vertical-align:top;font-size:.82rem}.dayg tbody th{text-align:start;white-space:nowrap}.dchip{border-radius:8px;padding:.25rem .4rem;margin-bottom:.25rem;background:#33190F;border-inline-start:3px solid var(--gold,#c9a45c)}.dchip.pending{border-inline-start-color:#E3B341}.dchip.confirmed{border-inline-start-color:#4CAF7A}.dchip.done{opacity:.6}
-@media print{body.pday #rc{width:auto;font-size:10px}body.pday .dayg{min-width:0}body.pday .dayg *{color:#000!important;background:#fff!important}}
+@media print{body.pday #rc{width:auto;font-size:10px}body.pday .dayg{min-width:0}body.pday .dayg *{color:#000!important;background:#fff!important}}.brand .wm{display:block;width:170px;height:auto;margin-inline:auto}.side .brand .wm{width:150px}.foot .brand .wm{width:190px}.arch .brand .wm{width:230px}.nav .brand .wm{width:165px}
+@media(max-width:900px){.brand .wm,.nav .brand .wm{width:135px}}

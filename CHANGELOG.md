@@ -103,3 +103,5 @@ Tests: 54 integration checks on the merged worker (Node + node:sqlite D1 shim): 
 - sw.js: cache name bumped (shell-v5-2) and /cashier.js added to the offline shell (the cashier page now needs it).
 - Kept on purpose: `style-src 'unsafe-inline'` (about 40 style="" attributes and dynamic styles). It does not allow script execution; removing it is a separate, lower-value change.
 - Tests: tests/ui (Chromium via Playwright, real CSP header, worker as API): setup/login, every admin tab, service/staff/user modals, settings save, language toggles on all 4 pages, public booking wizard end-to-end (booking stored), cashier add/+/-/remove/pay (exactly 1 order), receipt modal backdrop click, today list, /b; negative control proves an injected inline <script> and an injected onclick are blocked; 0 CSP violations and 0 console errors. API suite (npm test) unchanged: 54/54.
+- Logo: replaced with new Eman Gamal EG monogram (gold on dark UI), refreshed app icons/favicon, added img/logo-full(.brown).webp; SW cache v5-3.
+- Header/footer/admin/cashier brand text replaced by logo wordmark image (img/wordmark.webp); SW cache v5-4.
