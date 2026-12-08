@@ -153,6 +153,8 @@ const boot = (env) =>
       "alter table orders add column discount real default 0",
       "alter table orders add column staff_id int",
       "alter table services add column stock int",
+      "alter table services add column t_from int",
+      "alter table services add column t_to int",
     ])
       try {
         await env.DB.prepare(s).run();
@@ -232,6 +234,24 @@ const addDays = (d, n) =>
   new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const hhmm = (m) => String((m / 60) | 0).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 // max-concurrency check mirrors the atomic INSERT in POST /api/book (INSERT stays authoritative)
+const rushList = (pl) => {
+  try {
+    const a = JSON.parse((pl && pl.rush) || "[]");
+    return Array.isArray(a) ? a : [];
+  } catch (e) {
+    return [];
+  }
+};
+const effCap = (cap, rush, s, e) => {
+  let c = cap;
+  for (const r of rush) if (s < r.t && r.f < e) c = Math.min(c, r.cap);
+  return c;
+};
+const leftAt = (bs, s, e, cap) => {
+  if (cap <= 0) return 0;
+  const pts = [s, ...bs.filter((b) => b.start_min > s && b.start_min < e).map((b) => b.start_min)];
+  return Math.max(0, cap - Math.max(...pts.map((p) => bs.filter((b) => b.start_min <= p && p < b.end_min).length)));
+};
 const fits = (bs, s, e, cap) => {
   if (cap <= 0) return false;
   const pts = [s, ...bs.filter((b) => b.start_min > s && b.start_min < e).map((b) => b.start_min)];
@@ -243,11 +263,12 @@ const dayOK = (br, date, min, today, closed, pl) => {
   if (br.off_day != null && new Date(date + "T00:00:00Z").getUTCDay() == br.off_day) return false;
   return true;
 };
-const slotOK = (br, mins, date, sm, today, nowMin, pl) => {
+const slotOK = (br, mins, date, sm, today, nowMin, pl, sv) => {
   const LEAD = (pl || { lead: 60 }).lead;
   const o = br.open_min ?? 600,
     c = br.close_min ?? 1320;
   if (sm % 30 || sm < o || sm + mins > c) return false;
+  if (sv && sv.t_from != null && sv.t_to != null && (sm < sv.t_from || sm + mins > sv.t_to)) return false;
   if (date == today && sm < nowMin + LEAD) return false;
   return true;
 };
@@ -320,6 +341,20 @@ export default {
           },
         },
       );
+    if (p == "/" && (r.method == "GET" || r.method == "HEAD")) {
+      // Home page: make og:url / og:image / twitter:image absolute (crawlers need full URLs and
+      // do not run JavaScript). The source HTML keeps relative paths, so it still works without this.
+      const a = await env.ASSETS.fetch(r);
+      if (!a.ok || !(a.headers.get("content-type") || "").includes("text/html")) return a;
+      const html = (await a.text()).replace(
+        /(<meta (?:property=og:(?:image|url)|name=twitter:image) content=)(\/[^\s>]*)/g,
+        (_, k, v) => k + u.origin + v,
+      );
+      const h = new Headers(a.headers);
+      h.delete("content-length");
+      h.delete("content-encoding");
+      return new Response(r.method == "HEAD" ? null : html, { status: a.status, headers: h });
+    }
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(r);
     try {
       await boot(env);
@@ -411,7 +446,7 @@ async function api(r, env, u, p) {
   const rcp = async (id) => rfmt(await one(RSEL + " where o.id=?", id));
   const CAP = `NOT EXISTS(WITH cur AS(SELECT branch_id bi,date dt,station st,start_min s,end_min e FROM bookings WHERE id=?4),pts(p) AS(SELECT s FROM cur UNION SELECT x.start_min FROM bookings x,cur WHERE x.branch_id=cur.bi AND x.date=cur.dt AND x.station=cur.st AND x.id!=?4 AND x.status NOT IN('cancelled','no_show') AND x.start_min>cur.s AND x.start_min<cur.e)
 SELECT 1 FROM pts,cur WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=cur.bi AND b.date=cur.dt AND b.station=cur.st AND b.id!=?4 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)>=COALESCE((SELECT seats FROM stations WHERE branch_id=cur.bi AND code=cur.st),0))`;
-  const POLD = { lead: 60, maxdays: 60, cancel_h: 4, auto: 0, retain: 0 },
+  const POLD = { lead: 60, maxdays: 60, cancel_h: 4, auto: 0, retain: 0, rush: "[]" },
     NUMK = ["lead", "maxdays", "cancel_h", "auto", "retain"];
   const gp = async () => {
     const o = { ...POLD, wa: "", insta: "", fb: "" };
@@ -658,8 +693,21 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       cz = cairo(),
       cl = await one("select 1 x from closures where branch_id=? and date=?", bid, date);
     const pl = await gp();
-    if (!dayOK(br, date, sm, cz.date, cl, pl) || !slotOK(br, mins, date, sm, cz.date, cz.min, pl))
+    if (!dayOK(br, date, sm, cz.date, cl, pl) || !slotOK(br, mins, date, sm, cz.date, cz.min, pl, sv))
       throw new Error("400");
+    {
+      const rs = rushList(pl);
+      if (rs.length) {
+        const st0 = await one("select seats from stations where branch_id=? and code=?", bid, code),
+          bs0 = await all(
+            "select start_min,end_min from bookings where branch_id=? and date=? and station=? and status not in('cancelled','no_show')",
+            bid,
+            date,
+            code,
+          );
+        if (!fits(bs0, sm, em, effCap(st0 ? st0.seats : 0, rs, sm, em))) return J({ error: "full" }, 409);
+      }
+    }
     const ref = mkref();
     const x = await insBook(
       bid,
@@ -703,11 +751,15 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
         code,
       ),
       o = [];
-    const pl = await gp();
+    const pl = await gp(),
+      rs = rushList(pl);
     if (dayOK(br, date, 0, cz.date, cl, pl))
       for (let m = br.open_min ?? 600; m + mins <= (br.close_min ?? 1320); m += 30)
-        if (slotOK(br, mins, date, m, cz.date, cz.min, pl))
-          o.push({ t: hhmm(m), free: fits(bs, m, m + mins, cap) ? 1 : 0 });
+        if (slotOK(br, mins, date, m, cz.date, cz.min, pl, sv)) {
+          const ec = effCap(cap, rs, m, m + mins),
+            left = leftAt(bs, m, m + mins, ec);
+          o.push({ t: hhmm(m), free: left > 0 ? 1 : 0, left, cap: ec });
+        }
     return J(o, 200, { "cache-control": "no-store" });
   }
   if (k == "GET /api/stations") {
@@ -1207,6 +1259,19 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
           })()
         : "",
     };
+    if (B.rush !== undefined) {
+      if (!Array.isArray(B.rush) || B.rush.length > 6) throw new Error("400");
+      const hm = (v) => (/^([01]\d|2[0-3]):(00|30)$/.test(String(v)) ? mm(String(v)) : NaN);
+      o.rush = JSON.stringify(
+        B.rush.map((r) => {
+          const f = hm(r && r.f),
+            t = hm(r && r.t),
+            cap = Number.isInteger(+(r && r.cap)) ? +r.cap : NaN;
+          if (Number.isNaN(f) || Number.isNaN(t) || f >= t || !(cap >= 0 && cap <= 50)) throw new Error("400");
+          return { f, t, cap };
+        }),
+      );
+    }
     for (const [k2, v] of Object.entries(o))
       await q(
         "insert into cfg(k,v) values(?,?) on conflict(k) do update set v=excluded.v",
@@ -1350,6 +1415,11 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     )
       throw new Error("400");
     if (stn && !(await one("select 1 x from stations where code=?", stn))) throw new Error("400");
+    const tw = (v) => (v === "" || v == null ? null : /^([01]\d|2[0-3]):(00|30)$/.test(String(v)) ? mm(String(v)) : NaN),
+      tf = tw(B.t_from),
+      tt = tw(B.t_to);
+    if (Number.isNaN(tf) || Number.isNaN(tt) || (tf == null) != (tt == null) || (tf != null && tf >= tt))
+      throw new Error("400");
     if (
       im !== null &&
       !(
@@ -1360,19 +1430,23 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       throw new Error("400");
     if (id && !(await one("select 1 x from services where id=?", id))) throw new Error("404");
     const v = [B.cat, stn, na, ne, pr, mi, im, B.active ? 1 : 0],
+      tfv = B.cat == "product" ? null : tf,
+      ttv = B.cat == "product" ? null : tt,
       stock =
         B.cat == "product" && B.stock !== "" && B.stock != null
           ? Math.max(0, Math.min(1e6, Math.floor(+B.stock) || 0))
           : null;
     id
       ? await q(
-          "update services set cat=?,station=?,name_ar=?,name_en=?,price=?,mins=?,img=?,active=?,stock=? where id=?",
+          "update services set cat=?,station=?,name_ar=?,name_en=?,price=?,mins=?,img=?,active=?,stock=?,t_from=?,t_to=? where id=?",
           ...v,
           stock,
+          tfv,
+          ttv,
           id,
         ).run()
       : await q(
-          "insert into services(cat,station,name_ar,name_en,price,mins,img,active,stock) values(?,?,?,?,?,?,?,?,?)",
+          "insert into services(cat,station,name_ar,name_en,price,mins,img,active,stock,t_from,t_to) values(?,?,?,?,?,?,?,?,?,?,?)",
           ...v,
           stock,
         ).run();
@@ -1403,15 +1477,30 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
         B.id,
       ).run();
     } else {
-      const n = (
-        await q("insert into branches(name_ar,name_en,phone,address) values(?,?,?,?)", ...v).run()
-      ).meta.last_row_id;
-      await q(
-        "insert into stations(branch_id,code,name_ar,name_en,seats) select ?,code,name_ar,name_en,seats from stations where branch_id=(select min(id) from branches where id!=?)",
-        n,
-        n,
-      ).run();
+      return J({ error: "no_add" }, 403);
     }
+    return J({ ok: 1 });
+  }
+  if (k == "DELETE /api/branches") {
+    need("admin");
+    const id = +u.searchParams.get("id");
+    if (!Number.isInteger(id) || id < 1 || !(await one("select id from branches where id=?", id)))
+      throw new Error("404");
+    if ((await one("select count(*) n from branches")).n <= 1) return J({ error: "last_branch" }, 409);
+    const busy =
+      (await one("select count(*) n from users where branch_id=? and active=1", id)).n +
+      (await one(
+        "select count(*) n from bookings where branch_id=? and status in ('pending','confirmed') and date>=?",
+        id,
+        cairo().date,
+      )).n;
+    if (busy) return J({ error: "branch_busy" }, 409);
+    await env.DB.batch([
+      q("delete from stations where branch_id=?", id),
+      q("delete from closures where branch_id=?", id),
+      q("delete from branches where id=?", id),
+    ]);
+    await aud("branch.delete", "branch", id, {});
     return J({ ok: 1 });
   }
   if (k == "GET /api/users") {

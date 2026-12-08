@@ -40,6 +40,7 @@ Cloudflare dashboard > Workers & Pages > your worker > Settings > Domains & Rout
 - The Khallab font is licensed for this site only. Never share this project/zip. Licenses: `docs/FONT-LICENSES.txt` (the font file itself must stay in `public/fonts/` to be served).
 - Privacy and terms pages are drafts: have them reviewed by a lawyer.
 - Files: `CHANGELOG.md` (what changed), `DEPLOY_STEPS.md`, `OWNER_TODO.md` (data you still need to provide).
+- Brand: the source logo is `brand/Asset_1.png` (not published). `python3 scripts/build-brand-assets.py` regenerates the favicon, app icons and `og-image.png` from it. The home page (`/`) is served through the worker so that `og:image`/`og:url` become absolute URLs.
 
 ## Tests
 `npm test` runs 54 API integration checks against the worker using a Node `node:sqlite` stand-in for D1 (Node 22+). It does not replace a staging run with `wrangler dev`.

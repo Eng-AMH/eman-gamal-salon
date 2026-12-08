@@ -105,3 +105,21 @@ Tests: 54 integration checks on the merged worker (Node + node:sqlite D1 shim): 
 - Tests: tests/ui (Chromium via Playwright, real CSP header, worker as API): setup/login, every admin tab, service/staff/user modals, settings save, language toggles on all 4 pages, public booking wizard end-to-end (booking stored), cashier add/+/-/remove/pay (exactly 1 order), receipt modal backdrop click, today list, /b; negative control proves an injected inline <script> and an injected onclick are blocked; 0 CSP violations and 0 console errors. API suite (npm test) unchanged: 54/54.
 - Logo: replaced with new Eman Gamal EG monogram (gold on dark UI), refreshed app icons/favicon, added img/logo-full(.brown).webp; SW cache v5-3.
 - Header/footer/admin/cashier brand text replaced by logo wordmark image (img/wordmark.webp); SW cache v5-4.
+- favicon-32.png now transparent.
+- PWA: animated splash (sp.js + #sp), install banner Android/iOS (pwa.js), manifest id/bg updated, SW registered on public site; SW cache v5-6.
+- Admin: styled confirm dialog for all deletes/cancel/no-show/erase; add-branch removed (API 403); delete-branch button + DELETE /api/branches (guards: last branch, upcoming bookings, active staff); admin bypasses 60s /api/public cache. SW v5-7.
+- UI polish: branded login (logo, labels, show/hide password, shake on error), hero CTA + better crop, footer link colors, about heading hierarchy, 44px tap targets, scrollable category pills on mobile, skeleton shimmer + load-error retry, branded 404, /b header fix, card hover. SW v5-8.
+- Venue palette (terracotta/burgundy/amber) + photo/arch backgrounds per section; per-service hours (services.t_from/t_to, admin modal); rush hours (settings.rush, caps online bookings per service, 0 = closed); booking times show locked grey slots + seats-left; migration adds 2 columns automatically. SW v5-9.
+
+
+# v5.11 (logo / favicon / share image pass)
+- Source of truth: the supplied logo (brand/Asset_1.png, brown #673D25). Checked every derived file against it: logo-full(.brown), logo, logo2 and wordmark are exact crops/recolours (0 alpha difference), so they were left as they were.
+- Favicon: new favicon.ico (16/32/48) + favicon-16.png + favicon-32.png: brown EG monogram on a cream rounded tile (readable on light and dark browser tabs; the old one was a transparent gold 32 px that disappeared on light tabs). /favicon.ico used to 404.
+- Icons: apple-touch-icon, icon-192, icon-512 and the maskable icon rebuilt as brown-on-cream (as documented in OWNER_TODO; the files had drifted to gold-on-dark). Maskable keeps the monogram inside the 80% safe zone.
+- All 7 pages (index, b, admin, cashier, 404, privacy, terms) now carry the same icon block (+ ?v=6 so browsers drop the old cached icon) and theme-color; privacy/terms had no icon links at all.
+- Share image: new og-image.png 1200x630 (the real stacked logo, centred so square WhatsApp crops keep it whole). og:image was a relative path to the hero photo; now og:image (+type/width/height/alt), og:url, og:site_name, og:locale and twitter:image/alt are complete. The worker serves "/" (run_worker_first) and turns og:image/og:url/twitter:image into absolute URLs from the request origin; relative paths stay in the source as a safe fallback.
+- JSON-LD: BeautySalon now has `logo` (icon-512.png).
+- Header and footer show the EG monogram next to the wordmark (monogram always on the left, also in Arabic/RTL); sizes tuned for desktop and mobile.
+- sw.js cache bumped to shell-v5-10 (icon-192 changed).
+- brand/Asset_1.png + scripts/build-brand-assets.py added so the icons/OG image can be rebuilt from the logo.
+- Tests: npm test 138 checks pass (new: absolute og urls, HEAD, non-HTML/404 passthrough, og-image 1200x630, favicon.ico 3 sizes, every page links icons and every referenced asset file exists). Headless Chromium: home (splash, header, footer), /b, admin and cashier (login + logged in): 0 console errors. NOT run: wrangler dev, real social-network scrape.

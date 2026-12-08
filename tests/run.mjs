@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { makeDB } from "./shim.mjs";
 import worker from "../src/worker.js";
 const env = { DB: makeDB(), SETUP_TOKEN: "tok-123", SECRET: "test-secret-0123456789-abcdefghijklmnop", SEED_DEMO: "1", ASSETS: { fetch: async () => new Response("asset") } };
@@ -116,6 +117,31 @@ r = await api("POST", "/api/orders/void", { id: 1, reason: "test" }); ok(r.s ===
 const svcs = (await api("GET", "/api/services")).j; ok(svcs.find((s) => s.id === cream.id).stock === 3, "stock restored on void", JSON.stringify(svcs.find((s) => s.id === cream.id)));
 r = await api("GET", "/api/reports"); ok(r.s === 200, "reports", r.s);
 
+// per-service hours + rush windows
+const svBody = (o) => ({ id: svc.id, cat: svc.cat, station: svc.station, name_ar: svc.name_ar, name_en: svc.name_en, price: svc.price, mins: svc.mins, img: svc.img, active: 1, ...o });
+const slotsNow = async () => (await api("GET", "/api/slots?branch=" + bid + "&service=" + svc.id + "&date=" + day(), undefined, { nocookie: true })).j;
+r = await api("POST", "/api/services", svBody({ t_from: "12:00", t_to: "15:00" })); ok(r.s === 200, "service window saved", r.s);
+let sl = await slotsNow(); ok(sl.length > 0 && sl.every((x) => x.t >= "12:00" && x.t < "15:00"), "slots stay inside service window", JSON.stringify(sl.map((x) => x.t)));
+r = await api("POST", "/api/services", svBody({ t_from: "15:00", t_to: "12:00" })); ok(r.s === 400, "window reversed 400", r.s);
+r = await api("POST", "/api/services", svBody({ t_from: "12:00", t_to: "" })); ok(r.s === 400, "half window 400", r.s);
+const S0 = (await api("GET", "/api/settings")).j;
+r = await api("POST", "/api/settings", { ...S0, rush: [{ f: "12:00", t: "13:00", cap: 0 }] }); ok(r.s === 200, "rush saved", r.s);
+sl = await slotsNow(); ok(sl.find((x) => x.t === "12:00").free === 0 && sl.find((x) => x.t === "13:30").free === 1, "rush closes only its window", JSON.stringify(sl));
+r = await api("POST", "/api/book", { branch_id: bid, service_id: svc.id, date: day(), time: "12:00", name: "RushTry", phone: "01055555551", consent: true, client_ref: "rush-aaaaaaaa" }, { nocookie: true, ip: "9.9.9.1" }); ok(r.s === 409, "online booking blocked in rush", r.s);
+r = await api("POST", "/api/settings", { ...S0, rush: [{ f: "13:00", t: "12:00", cap: 1 }] }); ok(r.s === 400, "rush bad window 400", r.s);
+await api("POST", "/api/settings", { ...S0, rush: [] });
+await api("POST", "/api/services", svBody({ t_from: "", t_to: "" }));
+sl = await slotsNow(); ok(sl.length > 3 && sl.some((x) => x.left >= 1 && x.cap >= 1), "window cleared, slots report seats left", sl.length);
+
+// branches: adding is blocked, deleting is guarded
+r = await api("POST", "/api/branches", { name_ar: "x", name_en: "x" }); ok(r.s === 403 && r.j.error === "no_add", "branch add blocked", r.s);
+const nb = (await env.DB.prepare("insert into branches(name_ar,name_en) values('tmp','tmp')").run()).meta.last_row_id;
+r = await api("DELETE", "/api/branches?id=" + nb); ok(r.s === 200, "branch delete ok", r.s);
+r = await api("DELETE", "/api/branches?id=" + nb); ok(r.s === 404, "branch delete missing 404", r.s);
+const busyB = (await env.DB.prepare("select branch_id b from users where branch_id is not null and active=1 limit 1").first());
+if (busyB) { r = await api("DELETE", "/api/branches?id=" + busyB.b); ok(r.s === 409 && r.j.error === "branch_busy", "branch with staff refused", r.s); }
+r = await api("DELETE", "/api/branches"); ok(r.s === 404, "branch delete without id", r.s);
+
 // login IP limit (20) + user limit (5)
 let last; for (let i = 0; i < 6; i++) last = await login("ghost" + i, "nopenopenope", "9.9.9.9"); 
 for (let i = 0; i < 6; i++) last = await login("cash1", "wrongwrong", "8.8.8.8"); ok(last.s === 429, "user lockout 429", last.s);
@@ -123,6 +149,29 @@ for (let i = 0; i < 22; i++) last = await login("u" + i, "wrongwrong", "7.7.7.7"
 
 // receipts uniqueness enforced by DB
 let dup = false; try { await env.DB.prepare("insert into orders(branch_id,receipt_no,items,total) values(?,?,?,?)").bind(bid, 2, "[]", 0).run(); } catch { dup = true; } ok(dup, "unique receipt index enforced");
+
+// home page: og/twitter URLs must be absolute (crawlers do not run JS) and point to the logo card
+{
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const aenv = { ...env, ASSETS: { fetch: async (rq) => rq.url.endsWith("/nope") ? new Response("nf", { status: 404 }) : new Response(html, { headers: { "content-type": "text/html; charset=utf-8", etag: '"x"', "content-length": String(html.length) } }) } };
+  const h = await worker.fetch(new Request(O + "/"), aenv); const t = await h.text();
+  ok(h.status === 200 && (h.headers.get("content-type") || "").includes("text/html"), "home served as html", h.status);
+  ok(t.includes("property=og:image content=" + O + "/og-image.png"), "og:image absolute");
+  ok(t.includes("name=twitter:image content=" + O + "/og-image.png"), "twitter:image absolute");
+  ok(t.includes("property=og:url content=" + O + "/>"), "og:url absolute");
+  ok(!/content=\/og-image\.png/.test(t) && !t.includes(O + O), "no relative or doubled og urls");
+  ok(t.includes('property=og:image:alt content="Eman Gamal Beauty Salon"'), "og:image:alt untouched");
+  const hd = await worker.fetch(new Request(O + "/", { method: "HEAD" }), aenv); ok(hd.status === 200 && (await hd.text()) === "", "HEAD / has no body", hd.status);
+  const raw = await worker.fetch(new Request(O + "/", { headers: { host: "x" } }), { ...env, ASSETS: { fetch: async () => new Response("{}", { headers: { "content-type": "application/json" } }) } }); ok((await raw.text()) === "{}", "non-html passthrough");
+  const nf = await worker.fetch(new Request(O + "/"), { ...env, ASSETS: { fetch: async () => new Response("nf", { status: 404 }) } }); ok(nf.status === 404, "asset 404 passthrough", nf.status);
+  const png = fs.readFileSync(new URL("../public/og-image.png", import.meta.url)); ok(png.readUInt32BE(16) === 1200 && png.readUInt32BE(20) === 630, "og-image.png is 1200x630");
+  const ico = fs.readFileSync(new URL("../public/favicon.ico", import.meta.url)); ok(ico.readUInt16LE(2) === 1 && ico.readUInt16LE(4) === 3, "favicon.ico has 3 sizes");
+  for (const f of fs.readdirSync(new URL("../public/", import.meta.url)).filter((x) => x.endsWith(".html"))) {
+    const p = fs.readFileSync(new URL("../public/" + f, import.meta.url), "utf8");
+    ok(p.includes("rel=icon") && p.includes("apple-touch-icon") && p.includes("/favicon.ico"), "icons linked in " + f);
+    for (const m of p.matchAll(/(?:href|src)=\/?([\w./-]+\.(?:png|ico|webp|jpg|svg|webmanifest))/g)) ok(fs.existsSync(new URL("../public/" + m[1].replace(/^\//, ""), import.meta.url)), "asset exists: " + f + " -> " + m[1]);
+  }
+}
 
 console.log(`\nPASS ${pass}  FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

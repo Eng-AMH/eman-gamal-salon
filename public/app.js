@@ -96,6 +96,36 @@ nSessions:إدارة الجلسات|Sessions
 nReports:التقارير|Reports
 show:عرض|Show
 confirmDel:متأكدة من الحذف؟|Delete this item?
+showPw:إظهار|Show
+hidePw:إخفاء|Hide
+loadFail:تعذّر تحميل الخدمات|Couldn’t load the services
+retry:إعادة المحاولة|Try again
+notFoundT:الصفحة غير موجودة|Page not found
+svFrom:متاحة من|Available from
+svTo:إلى|Until
+svWinHint:اختياري: حددي الساعات اللي الخدمة دي بتتحجز فيها. سيبيها (—) لو متاحة طول ساعات الفرع.|Optional: the hours this service can be booked. Leave (—) to follow branch hours.
+rushT:ساعات الزحمة|Rush hours
+rushHint:في الفترات دي بتحددي أقصى عدد حجوزات أونلاين في نفس الوقت لكل خدمة، والباقي بيفضل للعميلات اللي بتيجي بنفسها. اكتبي 0 لقفل الحجز أونلاين تمامًا.|In these periods you cap simultaneous online bookings per service, keeping the rest for walk-ins. Enter 0 to close online booking completely.
+rushAdd:إضافة فترة|Add period
+rushMax:أقصى حجوزات أونلاين|Max online bookings
+rushEmpty:مفيش فترات زحمة محددة.|No rush periods set.
+rushSave:بعد التعديل دوسي «حفظ» في سياسة الحجز تحت.|After editing, press Save in Booking policy below.
+slotFull:ممتلئ|Full
+slotLeft:متبقي|left
+slotLegend:المواعيد الرمادية المقفولة اتحجزت بالكامل.|Greyed-out locked times are fully booked.
+askDelT:تأكيد الحذف|Confirm deletion
+askSure:تأكيد الإجراء|Please confirm
+askNo:إلغاء|Cancel
+askYes:نعم، احذف|Yes, delete
+askOk:نعم، تأكيد|Yes, confirm
+askUndo:لا يمكن التراجع عن هذا الإجراء.|This can’t be undone.
+delBranch:حذف الفرع|Delete branch
+delBranchQ:سيتم حذف فرع «{n}» مع محطاته وأيام إجازاته. الحجوزات والفواتير القديمة تفضل محفوظة.|Branch “{n}” and its stations and closures will be deleted. Past bookings and receipts are kept.
+branchBusy:لا يمكن حذف الفرع، عليه حجوزات قادمة أو موظفين. انقليهم أو ألغيهم الأول.|This branch still has upcoming bookings or staff. Move or cancel them first.
+lastBranch:لا يمكن حذف آخر فرع.|You can’t delete the last branch.
+noAddBranch:إضافة الفروع غير متاحة.|Adding branches is disabled.
+cancelBkQ:متأكدة من إلغاء الحجز؟|Cancel this booking?
+statusQ:متأكدة من تغيير حالة الحجز؟|Change this booking’s status?
 no_show:لم تحضر|No-show
 void:ملغي|Void
 nBookings:الحجوزات|Bookings
@@ -265,8 +295,9 @@ const api=async(p,b,m)=>{const r=await fetch('/api/'+p,{method:m||(b?'POST':'GET
 function applyLang(){document.documentElement.lang=L;document.documentElement.dir=L=='ar'?'rtl':'ltr';document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));const b=$('#lb');if(b)b.textContent=L=='ar'?'EN':'عربي';window.render&&render()}
 function setLang(){L=L=='ar'?'en':'ar';localStorage.L=L;applyLang()}
 let mdn=null;document.addEventListener('mousedown',e=>{mdn=e.target});document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('#m')&&$('#m').innerHTML)closeM()});
+const ask=(msg,o)=>new Promise(res=>{o=o||{};const ov=document.createElement('div');ov.className='modal cf';ov.innerHTML=`<div class=box role=alertdialog aria-modal=true aria-labelledby=cft><div class=cfi>${o.danger?'!':'?'}</div><h3 id=cft>${t(o.danger?'askDelT':'askSure')}</h3><p></p>${o.danger?`<small>${t('askUndo')}</small>`:''}<div class=acts><button class="btn o" type=button data-r=0>${t('askNo')}</button><button class="btn ${o.danger?'dg':''}" type=button data-r=1>${t(o.danger?(o.yes||'askYes'):'askOk')}</button></div></div>`;ov.querySelector('p').textContent=msg;const k=e=>{if(e.key==='Escape')f(0)},f=v=>{document.removeEventListener('keydown',k);ov.remove();res(!!v)};ov.addEventListener('click',e=>{if(e.target===ov)f(0);const b=e.target.closest('[data-r]');if(b)f(+b.dataset.r)});document.addEventListener('keydown',k);document.body.appendChild(ov);ov.querySelector('[data-r="0"]').focus()});
 const modal=h=>{$('#m').innerHTML=`<div class=modal data-click=g1><div class=box role=dialog aria-modal=true>${h}</div></div>`;const f=$('#m').querySelector('input,select,button');f&&f.focus()},closeM=()=>$('#m').innerHTML='';
-const errMsg=e=>e&&e.error?(({bad:'badInput',forbidden:'forbidden',conflict:'conflict',nf:'nf',rate:'rateErr',auth:'forbidden',full:'taken'})[e.error]||'netErr'):'netErr';
+const errMsg=e=>e&&e.error?(({bad:'badInput',forbidden:'forbidden',conflict:'conflict',nf:'nf',rate:'rateErr',auth:'forbidden',full:'taken',branch_busy:'branchBusy',last_branch:'lastBranch',no_add:'noAddBranch'})[e.error]||'netErr'):'netErr';
 function toast(m,k){let w=document.getElementById('tw');if(!w){w=document.createElement('div');w.id='tw';w.setAttribute('aria-live','polite');w.setAttribute('role','status');document.body.appendChild(w)}const x=document.createElement('div');x.className='toast '+(k||'ok');x.textContent=m;w.appendChild(x);setTimeout(()=>x.remove(),k=='err'?5000:2500)}
 const act=async(fn,ok,btn)=>{if(btn){if(btn.dataset.busy)return;btn.dataset.busy=1;btn.disabled=true}try{const r=await fn();ok&&toast(t(ok));return r}catch(e){if(e&&e.error=='auth'){location.reload();return}toast(t(errMsg(e)),'err')}finally{if(btn){delete btn.dataset.busy;btn.disabled=false}}};
 window.addEventListener('unhandledrejection',e=>{if(e.reason&&e.reason.error)toast(t(errMsg(e.reason)),'err')});
@@ -283,8 +314,9 @@ const g=id=>document.querySelector('#m #'+id),sl=async()=>{try{const r=await api
 g('mbk').onclick=()=>act(async()=>{await api('bookings/manual',{branch_id:o.branches?+g('mbb').value:o.branch,service_id:+g('mbs').value,date:g('mbd').value,time:g('mbt').value,name:g('mbn').value,phone:dg(g('mbp').value),note:g('mbo').value});closeM();o.done&&await o.done()},'saved',g('mbk'))}
 const out=async()=>{await api('logout',{});location.reload()};
 async function guard(roles,go){const r=await api('me').catch(()=>({me:null}));r.setup=!r.me&&location.hash=='#setup';if(r.me&&roles.includes(r.me.role))return go(r.me);
-document.body.innerHTML=`<div class=modal><form class=box id=lf><h2>${r.setup?t('setup'):t('login')}</h2><input id=u aria-label="${t('user')}" autocomplete=username placeholder="${t('user')}"><input id=p type=password aria-label="${t('pass')}" autocomplete="${r.setup?'new-password':'current-password'}" placeholder="${t('pass')}">${r.setup?`<input id=n aria-label="${t('name')}" placeholder="${t('name')}"><input id=tk type=password aria-label="Setup token" autocomplete=off placeholder="Setup token">`:''}<p id=er role=alert style="color:#b33"></p><button class=btn style=width:100% id=lg type=submit>${t('login')}</button></form></div>`;
-lf.onsubmit=async ev=>{ev.preventDefault();try{if(r.setup)await api('setup',{username:u.value,password:p.value,name:n.value,token:tk.value});await api('login',{username:u.value,password:p.value});location.reload()}catch(e){er.textContent=t('bad')}}}
+document.body.innerHTML=`<div class="modal lgn"><form class=box id=lf novalidate><img class=lgo src=/img/logo-full-brown.webp width=110 height=111 alt="Eman Gamal Beauty Salon"><h2>${r.setup?t('setup'):t('login')}</h2><label class=fl for=u>${t('user')}</label><input id=u autocomplete=username autocapitalize=none spellcheck=false placeholder="${t('user')}"><label class=fl for=p>${t('pass')}</label><div class=pw><input id=p type=password autocomplete="${r.setup?'new-password':'current-password'}" placeholder="${t('pass')}"><button type=button class=pwb id=pwb aria-label="${t('showPw')}">${t('showPw')}</button></div>${r.setup?`<label class=fl for=n>${t('name')}</label><input id=n placeholder="${t('name')}"><label class=fl for=tk>Setup token</label><input id=tk type=password autocomplete=off placeholder="Setup token">`:''}<p id=er role=alert></p><button class=btn style=width:100% id=lg type=submit>${t('login')}</button></form></div>`;
+pwb.onclick=()=>{const h=p.type=='password';p.type=h?'text':'password';pwb.textContent=t(h?'hidePw':'showPw');pwb.setAttribute('aria-label',pwb.textContent);p.focus()};u.focus();
+lf.onsubmit=async ev=>{ev.preventDefault();er.textContent='';lg.disabled=true;lg.classList.add('ld');try{if(r.setup)await api('setup',{username:u.value,password:p.value,name:n.value,token:tk.value});await api('login',{username:u.value,password:p.value});location.reload()}catch(e){lg.disabled=false;lg.classList.remove('ld');er.textContent=t('bad');lf.classList.remove('shk');void lf.offsetWidth;lf.classList.add('shk')}}}
 const shrink=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const s=Math.min(1,900/i.width),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};i.src=URL.createObjectURL(f)});
 
 const poll=(fn,ms=45000)=>{let bad=0,t0;const run=async()=>{if(document.hidden)return;try{await fn();bad=0}catch(e){if(e&&e.error=='auth'){location.reload();return}bad=Math.min(bad+1,5)}clearTimeout(t0);t0=setTimeout(run,ms*2**bad)};document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});t0=setTimeout(run,ms)};
