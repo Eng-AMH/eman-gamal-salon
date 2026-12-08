@@ -14,7 +14,7 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 |---|---|---|---|---|
 | GET | /public | – | `{branches[],services[] (active),settings:{wa,insta,fb,lead,maxdays,cancel_h}}` | – |
 | GET | /slots | `?branch&service&date` | `[{t:"12:00",free:1\|0}]` | 400 |
-| POST | /book | `{branch_id,service_id,date,time,name,phone,consent:true,client_ref?,hp?}` | `{ok:1,ref}` (same `client_ref` → same `ref`) | 400 invalid/no consent/honeypot; 409 `full` (slot taken or number blocked); 429 (5/10min per IP, 3 successful bookings/day per phone) |
+| POST | /book | `{branch_id,service_id,date,time,name,phone,consent:true,client_ref?,hp?}` | `{ok:1,ref}` (same `client_ref` → same `ref`) | 400 invalid/no consent/honeypot; 409 `full` (slot taken or number blocked); 429 (20/10min per IP, per-phone daily limit (setting `ph_max`, default 6) successful bookings/day per phone) |
 | GET | /mybooking | `?ref&p4` (last 4 phone digits) | `{ref,date,time,status,svc_ar,svc_en,branch_ar,branch_en,bphone,can_cancel,cancel_h}` | 404 on any mismatch; 429 |
 | POST | /mybooking/cancel | `{ref,p4}` | `{ok:1}` | 404; 409 outside cancellation window; 429 |
 | GET | /img/:id | – | image bytes (jpeg/png/webp) | 404 |
@@ -33,7 +33,7 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 | Method | Path | Body / query | Success | Errors |
 |---|---|---|---|---|
 | GET | /bookings | `?status&from&to&q&before&limit(<=200)&branch(admin)` | `[booking+sa,se]` newest first | 401 |
-| PATCH | /bookings | `{id,status}` status ∈ pending\|confirmed\|done\|cancelled\|no_show | `{ok:1}` | 404 not found / other branch; **409 if moving a cancelled/no_show booking back to an active status would exceed the station's seats** |
+| PATCH | /bookings | `{id,status}` status ∈ pending\|confirmed\|done\|cancelled\|no_show. **`done` only exists through paying the booking (409 otherwise); a paid booking cannot be changed (409) until the invoice is voided** | `{ok:1}` | 404 not found / other branch; **409 if moving a cancelled/no_show booking back to an active status would exceed the station's seats** |
 | POST | /bookings/manual | `{branch_id(admin),service_id,date,time,name,phone,note?}` | `{ok:1,ref}` (status confirmed) | 400; 409 `full` |
 
 ## Orders / cashier (cashier, admin). Admin must pass `branch_id` (body) or `?branch=`
@@ -49,12 +49,13 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 ## Admin only
 | Method | Path | Body | Notes / errors |
 |---|---|---|---|
-| GET/POST | /settings | `{lead 0-1440,maxdays 1-365,cancel_h 0-168,auto 0\|1,retain 0-120,insta,fb (https only),wa}` | 400 on out-of-range |
+| GET/POST | /settings | `{lead 0-1440,maxdays 1-365,cancel_h 0-168,auto 0\|1,retain 0-120,pend_h 0-168 (hours a pending booking holds its place, default 24, 0 = forever),ph_max 1-30 (bookings per phone per day, default 6),insta,fb (https only),wa}`; GET also returns `ws:{branchId:walkin_staff}` | 400 on out-of-range |
 | GET | /services | – | all rows |
-| POST | /services | `{id?,cat,station,name_ar,name_en,price 0..1e6,mins int 0..600,img,active}` | `cat` ∈ nails\|makeup\|hair\|skin\|wax\|spa\|product. **New:** `station` must exist (ignored for product); `img` = `/img/<file>.jpg\|png\|webp` or an uploaded image id; 400 otherwise; 404 unknown `id` |
+| POST | /services | `{id?,cat,station,name_ar,name_en,price 0..1e6,mins int 0..600,staff_need 1..3 (staff working on one session at once, default 1),img,active}` | `cat` ∈ nails\|makeup\|hair\|skin\|wax\|spa\|product. **New:** `station` must exist (ignored for product); `img` = `/img/<file>.jpg\|png\|webp` or an uploaded image id; 400 otherwise; 404 unknown `id` |
 | DELETE | /services?id | – | soft delete (`active=0`) |
 | GET/POST/DELETE | /stations | POST `{code?,name_ar,name_en,seats:{<branch_id>:n}}` | **New:** `code` ^[a-z0-9_]{1,30}$, names required (<=60), seats 0..50 per branch; DELETE `?code` → 409 if an active service uses it |
-| POST | /branches | `{id?,name_ar,name_en,phone,address,open_min,close_min,off_day,map_url(https)}` | new branch copies stations |
+| POST | /branches | `{id,name_ar,name_en,phone,address,open_min,close_min,off_day,map_url(https),walkin_staff 0..20 (staff kept free for walk-ins; only online booking respects it)}` | rename/edit only: adding → 403 `no_add` |
+| DELETE | /branches | – | disabled: always 403 `no_delete` |
 | GET | /users | – | `{users[],shifts[]}` |
 | POST | /users | `{id?,username(^[\w.-]{3,40}$),name,password(>=10, required on create),role,branch_id,active}` | **New:** cashier needs an existing `branch_id`; admin gets `branch_id=null`; duplicate username → **409** (was 500); unknown `id` → 404; cannot deactivate/demote yourself (409); saving bumps `sv` = that user is logged out |
 | GET | /stats | `?r=7..90` | dashboard numbers |
@@ -69,12 +70,12 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 ## Added in pro v5 (kept in v5.2)
 | Method | Path | Body / query | Notes |
 |---|---|---|---|
-| GET | /staff | – | cashier: active only; admin: all |
-| POST | /staff | admin `{id?,name(2..40),comm 0..100,active}` | 404 unknown id |
+| GET | /staff | `?branch` (admin); rows include `skills` (comma list of station codes) | cashier: active staff of own branch only; admin: all (or one branch) |
+| POST | /staff | admin `{id?,name(2..40),branch_id,active,skills[] (station codes she works in; missing = every station except `bath`; empty/unknown = 400)}` | `branch_id` required; 404 unknown id. **Active staff of a branch = max simultaneous bookings in that branch** (all stations together) |
 | GET/POST/DELETE | /expenses | POST admin `{amount 0..1e6,note(>=2),day?,branch_id?}`; DELETE `?id` | audited |
-| POST | /orders | extra fields: `discount:{type:"pct"\|"egp",value}` (pct<=100, egp<=subtotal else 400), `staff_id` (active staff else 400) | stock-tracked products: 409 if insufficient, restored on void |
+| POST | /orders | extra fields: `discount:{type:"pct"\|"egp",value}` (**admin only, 403 for a cashier**; pct<=100, egp<=subtotal else 400), `staff_ids` (array, up to 3 active staff of that branch else 400; `staff_id` still accepted for one), `booking_id` (pending/confirmed booking of that branch, date<=today, not already paid, items must contain its service; booking becomes `done` atomically; else 404/409/400) | stock-tracked products: 409 if insufficient, restored on void |
 | POST | /services | extra field `stock` (products only; empty = untracked) | |
-| GET | /reports | extra: `discounts`, `expenses`, `byStaff` (sales + commission) | |
+| GET | /reports | extra: `discounts`, `expenses`, `byStaff` (sales per staff; an invoice shared by N staff is split 1/N each) | |
 | GET | /robots.txt, /sitemap.xml | – | generated from the request origin |
 | POST | /book | optional `ts` (Turnstile token) | required only when `TURNSTILE_SECRET` is set |
 
@@ -82,3 +83,10 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 - `0001_init.sql` base schema, `0002_indexes.sql` indexes: idempotent, no data loss, safe on a fresh DB or one already created by the worker. `0003_receipt_unique.sql` unique receipt per branch: **run the duplicate check in the file first** (the worker also creates it at boot and logs `migrate-fail` if it cannot).
 - The worker still applies additive changes at boot; only real failures are logged (`migrate-fail`), not swallowed.
 - **Data-losing (needs Head approval before enabling for a client):** `POST /customers/erase`, and the daily cron when `retain > 0` (erases names/phones of finished bookings older than N months). Financial rows are kept.
+
+## v5.13 notes
+- Capacity: a booking needs `staff_need` staff at once. Online booking sees `active staff - branch.walkin_staff`; manual bookings and re-activation use all active staff. `PATCH /bookings` re-activation over capacity -> 409 `cap_full`.
+- `POST /staff` that would leave future pending/confirmed bookings short of staff (deactivating or moving a branch) -> 409 `{error:"over",over:<days>,first:<date>}`; resend with `force:true` to confirm.
+- Pending bookings older than `pend_h` hours are cancelled by the system (checked on every booking/slots call and by the hourly cron).
+
+- Skills (v5.14): capacity is checked per station too: `staff_need` of the bookings in a station at one time <= active staff of the branch whose `skills` contain that station. `POST /orders` refuses (400) a `staff_ids` entry whose skills match none of the invoice's services.

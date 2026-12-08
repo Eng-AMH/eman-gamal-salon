@@ -132,8 +132,19 @@ nBookings:الحجوزات|Bookings
 nCustomers:العملاء|Customers
 nStaff:الخبيرات|Staff
 stfAdd:إضافة خبيرة|Add staff member
-commPct:العمولة %|Commission %
-commDue:العمولة المستحقة|Commission due
+stfCap:عدد الخبيرات النشطات (طاقة الفرع في نفس الوقت)|Active staff (branch capacity at one time)
+stfDoes:بتعمل إيه|What she does
+stfGen:خدمات (كل حاجة ماعدا الحمام المغربي)|General services (everything except the Moroccan bath)
+stfGenShort:خدمات (كل حاجة ماعدا الحمام المغربي)|General services (all but Moroccan bath)
+stfAll:تحديد الكل|Select all
+stfNone:مسح|Clear
+stfSkillReq:اختاري على الأقل حاجة واحدة بتعملها الخبيرة|Pick at least one thing she does
+stfDoesHint:الخبيرة بتظهر في الفاتورة وبتتحسب في الحجز للأقسام اللي معلّمة هنا بس.|She can only be put on an invoice, and only counts for online booking, in the sections ticked here.
+stfZero:الحجز الإلكتروني متوقف لحد ما تضيفي خبيرات|online booking is off until you add staff
+stfNoBr:بدون فرع - اختاري فرع|No branch - pick one
+payBk:تحصيل الحجز|Collect payment
+forBk:حجز|Booking
+bkSvcGone:خدمة الحجز غير متاحة|The booked service is no longer available
 discTot:إجمالي الخصومات|Discounts
 expTot:المصروفات|Expenses
 netInc:الصافي (إيراد - مصروفات)|Net (revenue - expenses)
@@ -145,6 +156,17 @@ discL:خصم|Discount
 discPct:نسبة %|Percent %
 discEgp:مبلغ|Amount
 staffPick:الخبيرة (اختياري)|Staff member (optional)
+staffMore:+ خبيرة تانية|+ another staff member
+staffNeed:عدد الخبيرات المطلوبة|Staff needed
+staffNeedH:كام خبيرة بتشتغل على الجلسة في نفس الوقت. الحجز بياخد العدد ده من خبيرات الفرع.|How many staff work on one session at the same time. A booking uses this many of the branch's staff.
+walkinStaff:خبيرات محجوزة لزباين بدون حجز|Staff kept for walk-ins
+walkinHint:الحجز الأونلاين بيستبعد العدد ده من خبيرات الفرع. الحجز اليدوي من الكاشير بيستخدم الكل.|Online booking leaves this many staff free. Bookings made by the salon can use everyone.
+pendH:مهلة الحجز المعلّق (ساعات)|Pending booking hold (hours)
+pendHint:الحجز اللي ماتأكدش في المهلة دي بيتلغي لوحده ويفضّي مكانه. 0 = مفيش مهلة.|A booking not confirmed within this time is cancelled automatically and frees its place. 0 = no limit.
+phMax:أقصى حجوزات للرقم في اليوم|Max bookings per phone per day
+stfOverAsk:التعطيل ده هيخلي {n} يوم فيه حجوزات محتاجة خبيرات أكتر من المتاح (أولها {d}). كملي؟ الحجوزات هتفضل زي ما هي ولازم تتراجع يدوي.|This leaves {n} day(s) with bookings that need more staff than available (first: {d}). Continue? The bookings stay and must be handled manually.
+capFull:السعة ممتلئة في الوقت ده (خبيرات أو كراسي)|Capacity is full at that time (staff or chairs)
+stfOver:التعديل هيعمل نقص في الخبيرات|This change would leave bookings short of staff
 discount:خصم|Discount
 nDay:جدول اليوم|Day schedule
 dayPrint:طباعة الجدول|Print schedule
@@ -297,7 +319,7 @@ function setLang(){L=L=='ar'?'en':'ar';localStorage.L=L;applyLang()}
 let mdn=null;document.addEventListener('mousedown',e=>{mdn=e.target});document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('#m')&&$('#m').innerHTML)closeM()});
 const ask=(msg,o)=>new Promise(res=>{o=o||{};const ov=document.createElement('div');ov.className='modal cf';ov.innerHTML=`<div class=box role=alertdialog aria-modal=true aria-labelledby=cft><div class=cfi>${o.danger?'!':'?'}</div><h3 id=cft>${t(o.danger?'askDelT':'askSure')}</h3><p></p>${o.danger?`<small>${t('askUndo')}</small>`:''}<div class=acts><button class="btn o" type=button data-r=0>${t('askNo')}</button><button class="btn ${o.danger?'dg':''}" type=button data-r=1>${t(o.danger?(o.yes||'askYes'):'askOk')}</button></div></div>`;ov.querySelector('p').textContent=msg;const k=e=>{if(e.key==='Escape')f(0)},f=v=>{document.removeEventListener('keydown',k);ov.remove();res(!!v)};ov.addEventListener('click',e=>{if(e.target===ov)f(0);const b=e.target.closest('[data-r]');if(b)f(+b.dataset.r)});document.addEventListener('keydown',k);document.body.appendChild(ov);ov.querySelector('[data-r="0"]').focus()});
 const modal=h=>{$('#m').innerHTML=`<div class=modal data-click=g1><div class=box role=dialog aria-modal=true>${h}</div></div>`;const f=$('#m').querySelector('input,select,button');f&&f.focus()},closeM=()=>$('#m').innerHTML='';
-const errMsg=e=>e&&e.error?(({bad:'badInput',forbidden:'forbidden',conflict:'conflict',nf:'nf',rate:'rateErr',auth:'forbidden',full:'taken',branch_busy:'branchBusy',last_branch:'lastBranch',no_add:'noAddBranch'})[e.error]||'netErr'):'netErr';
+const errMsg=e=>e&&e.error?(({bad:'badInput',forbidden:'forbidden',conflict:'conflict',nf:'nf',rate:'rateErr',auth:'forbidden',full:'taken',cap_full:'capFull',over:'stfOver',branch_busy:'branchBusy',last_branch:'lastBranch',no_add:'noAddBranch'})[e.error]||'netErr'):'netErr';
 function toast(m,k){let w=document.getElementById('tw');if(!w){w=document.createElement('div');w.id='tw';w.setAttribute('aria-live','polite');w.setAttribute('role','status');document.body.appendChild(w)}const x=document.createElement('div');x.className='toast '+(k||'ok');x.textContent=m;w.appendChild(x);setTimeout(()=>x.remove(),k=='err'?5000:2500)}
 const act=async(fn,ok,btn)=>{if(btn){if(btn.dataset.busy)return;btn.dataset.busy=1;btn.disabled=true}try{const r=await fn();ok&&toast(t(ok));return r}catch(e){if(e&&e.error=='auth'){location.reload();return}toast(t(errMsg(e)),'err')}finally{if(btn){delete btn.dataset.busy;btn.disabled=false}}};
 window.addEventListener('unhandledrejection',e=>{if(e.reason&&e.reason.error)toast(t(errMsg(e.reason)),'err')});

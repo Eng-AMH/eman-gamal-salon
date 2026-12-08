@@ -1,0 +1,58 @@
+# v5.14 staff skills in the browser. Start: node --experimental-sqlite tests/ui/server.mjs  (fresh DB), then python3 tests/ui/ui4.py
+import json
+from playwright.sync_api import sync_playwright
+B="http://localhost:8799"; H={"origin":B,"content-type":"application/json"}
+res=[];errs=[]
+def ok(c,m): res.append(bool(c)); print(("PASS " if c else "FAIL ")+m,flush=True)
+def nav(pg,k): pg.click("[data-click=a3][data-a='[\"%s\"]']"%k); pg.wait_for_timeout(300)
+with sync_playwright() as p:
+    br=p.chromium.launch()
+    adm=br.new_context(); ap=adm.new_page()
+    ap.request.post(B+"/api/setup",headers=H,data=json.dumps({"token":"tok-123","username":"admin","password":"Passw0rd!!x","name":"Boss"}))
+    ap.request.post(B+"/api/login",headers=H,data=json.dumps({"username":"admin","password":"Passw0rd!!x"}))
+    ap.request.post(B+"/api/users",headers=H,data=json.dumps({"username":"cash1","name":"Cashier","password":"longpassword1","role":"cashier","branch_id":1,"active":1}))
+    ctx=br.new_context(locale="ar-EG",viewport={"width":1280,"height":900}); pg=ctx.new_page(); pg.set_default_timeout(6000)
+    pg.on("console",lambda m:errs.append(m.text) if m.type=="error" and "Content Security" not in m.text and "Refused" not in m.text else None)
+    pg.on("pageerror",lambda e:errs.append("PAGEERR "+str(e)))
+    pg.goto(B+"/admin"); pg.fill("#u","admin"); pg.fill("#p","Passw0rd!!x"); pg.keyboard.press("Enter")
+    pg.wait_for_selector("[data-click=a3]")
+    nav(pg,"staff"); pg.click("[data-click=a19]"); pg.wait_for_timeout(300)
+    boxes=pg.eval_on_selector_all(".skc","e=>e.map(x=>x.value)"); ok(len(boxes)>=5,"staff modal lists the sections: %s"%boxes)
+    # saving with nothing ticked is refused client-side
+    pg.fill("#sfn","Nour"); pg.select_option("#sfb","1"); pg.click("[data-click=a1]"); pg.wait_for_timeout(300)
+    ok(len(ap.request.get(B+"/api/staff").json())==0,"nothing ticked -> not saved")
+    # preset "general" = everything except the bath
+    pg.click("[data-click=skp][data-a='[\"gen\"]']"); pg.wait_for_timeout(100)
+    chk=pg.eval_on_selector_all(".skc","e=>e.map(x=>[x.value,x.checked])")
+    ok(all(c for v,c in chk if v!="bath"),"preset ticks all but bath: %s"%chk)
+    pg.click("[data-click=a1]"); pg.wait_for_timeout(500)
+    ok(ap.request.get(B+"/api/staff").json()[0]["skills"]!="","staff saved with skills")
+    pg.click("[data-click=a19]"); pg.wait_for_timeout(300); pg.fill("#sfn","Mona"); pg.select_option("#sfb","1")
+    pg.check(".skc[value=nails]"); pg.click("[data-click=a1]"); pg.wait_for_timeout(500)
+    rows=pg.eval_on_selector_all(".pn table tbody tr","r=>r.map(x=>x.innerText)")
+    ok(len(rows)==2 and any("Nour" in r for r in rows) and any("Mona" in r for r in rows),"staff table rows: %s"%rows)
+    ok(pg.query_selector(".skrow .pill") is not None,"per-branch coverage pills shown")
+    # cashier: staff list depends on the cart
+    c2=br.new_context(locale="ar-EG",viewport={"width":1280,"height":900}); cp=c2.new_page(); cp.set_default_timeout(6000)
+    cp.on("console",lambda m:errs.append(m.text) if m.type=="error" and "Content Security" not in m.text and "Refused" not in m.text else None)
+    cp.on("pageerror",lambda e:errs.append("PAGEERR "+str(e)))
+    cp.goto(B+"/cashier"); cp.fill("#u","cash1"); cp.fill("#p","longpassword1"); cp.keyboard.press("Enter"); cp.wait_for_selector("[data-click=c9]")
+    sv=ap.request.get(B+"/api/services").json()
+    skin=[s for s in sv if s["cat"]=="skin"][0]["name_ar"]; nails=[s for s in sv if s["cat"]=="nails"][0]["name_ar"]
+    opts=lambda:cp.eval_on_selector("#sf","s=>[...s.options].map(o=>o.text).filter((t,i)=>i>0)")
+    ok(len(opts())==2,"empty cart: all branch staff selectable: %s"%opts())
+    cp.click("[data-click=c13] >> text=%s"%skin); cp.wait_for_timeout(300)
+    ok(opts()==["Nour"],"skin service: only the expert who does skin: %s"%opts())
+    cp.click("[data-click=c12]"); cp.wait_for_timeout(200)
+    cp.click("[data-click=c13] >> text=%s"%nails); cp.wait_for_timeout(300)
+    ok(sorted(opts())==["Mona","Nour"],"nails service: both experts: %s"%opts())
+    ok(cp.eval_on_selector("#sf","s=>s.value")=="", "nothing preselected")
+    cp.select_option("#sf",label="Mona"); cp.click("[data-click=c12]"); cp.wait_for_timeout(200)
+    cp.click("[data-click=c13] >> text=%s"%skin); cp.wait_for_timeout(300)
+    ok(cp.eval_on_selector("#sf","s=>s.value")=="","expert that can't do the new cart item is dropped from the selection")
+    cp.select_option("#sf",label="Nour"); cp.click("[data-click=c9]"); cp.wait_for_timeout(800)
+    o=ap.request.get(B+"/api/orders/today?branch=1").json()
+    ok(len(o)==1 and o[0]["staff"]=="Nour","paid invoice carries the expert: %s"%[(x["receipt_no"],x["staff"]) for x in o])
+    ok(not errs,"no console errors: %s"%errs[:3])
+    br.close()
+print("PASS" if all(res) else "FAIL", sum(res),"/",len(res))

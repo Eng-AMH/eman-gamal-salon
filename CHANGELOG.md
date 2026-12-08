@@ -1,3 +1,35 @@
+# v5.14 (each expert has "what she does"; new price-list menu)
+- Staff now have **skills** = the sections she works in (`staff.skills`, a list of station codes). Admin > الخبيرات: tick what she does when you add/edit her, with one-tap presets "خدمات" (everything except the Moroccan bath), select all, clear. The list shows what each one does and, per branch, how many experts cover each section.
+- Moroccan bath is its own section (`bath`): only experts who have it ticked can do it or be booked for it. "خدمات" experts never get it.
+- Invoice (cashier): the expert drop-downs only list experts who can do at least one service in the cart; the server refuses (400) an expert who can't do any of them. Mixed carts: each expert only has to cover one item.
+- Booking capacity is now also checked PER SECTION (needed staff <= experts who have that section), on top of the existing total-staff check: slots, online booking, manual booking, re-activation. A branch with nobody who does the bath shows no bath slots.
+- Deactivating, moving or removing a skill from an expert warns (409 `over`) when the remaining experts could not cover bookings already taken, per section.
+- `POST /api/staff` without `skills` = "general services" (all sections except bath) so older clients keep working; an empty list or an unknown section code = 400. Existing staff are back-filled the same way at boot.
+- New menu: `migrations/0006_menu_and_staff_2026.sql` replaces the old services with the brochure price list (3 baths, 5 facials, 5 pedicure/manicure items incl. VIP combo + duo, 2 fake-nails items), sets the sections (bath, skin, pedi, nails, hair) with chairs per branch, and adds the staff from the notebook with their skills. Old services that old bookings point to are hidden, not deleted. Safe to run twice.
+- Tests: 201 + 41 (tests/menu.mjs runs the SQL and checks slots, booking, skills and invoices). Service-worker cache bumped (shell-v5-14).
+
+# v5.13 (capacity, walk-ins, pending holds, multi-staff invoices)
+- Staff commission removed completely (form field, API, report column, translations). The old `comm` column stays, unused.
+- Services have "staff needed" (1-3). A booking uses that many staff at once; slots, online booking, manual booking and re-activation all count it. A big hair session (colour + blow-dry) can now take 2-3 staff.
+- Per-branch "staff kept for walk-ins": online booking never takes the last N staff; salon (manual) bookings can use everyone. Hidden from the public API.
+- Pending online bookings expire after `pend_h` hours (default 24, 0 = never) so fake or forgotten bookings cannot block the calendar; cron is now hourly and every booking/slots call also clears stale ones.
+- Booking limits: 20/10min per IP (was 5, which hurt shared mobile IPs), per-phone daily limit is a setting (default 6, was 3).
+- Invoices accept up to 3 staff; the report splits the sale equally. Old single-staff invoices are back-filled into `order_staff`.
+- Deactivating or moving a staff member warns first when future bookings would be left short of staff (override with confirm).
+- Re-activating a cancelled booking over capacity returns a clear `cap_full` message.
+- FIX: creating a NEW service silently dropped its time window (t_from/t_to) because the INSERT bound too few values.
+- Tests: 201 checks. migrations/0005 added. Service-worker cache bumped.
+
+# v5.12 (owner rules)
+- Staff commission removed completely (staff form field, API field, Reports "commission due" column, translations). Staff are still chosen at the cashier and Reports still shows sales per staff. The old `comm` DB column is left in place, unused (no migration needed).
+- Booking capacity = number of ACTIVE staff in the branch (الخبيرات tab, each staff member now belongs to a branch). Online, manual and re-activated bookings can never exceed it, on top of the per-station chairs. A branch with 0 active staff has no bookable slots (fail-closed): add the staff first.
+- Discounts are admin-only (server returns 403 to a cashier; the discount fields are hidden at the cashier). Every discount is written to the audit log (order.discount).
+- Booking <-> invoice link: the cashier collects a booking from its list ("تحصيل الحجز"); the invoice stores booking_id, the booking becomes `done` in the same transaction, a booking can be paid once (unique index), only today/past pending/confirmed bookings, the invoice must contain the booked service. `done` can no longer be set by hand; a paid booking cannot be cancelled/changed until the admin voids the invoice (void reopens it as `confirmed`).
+- Branches cannot be deleted any more (button removed, DELETE /api/branches answers 403 no_delete). Renaming stays.
+- Staff chosen at the cashier must belong to the order's branch; GET /api/staff is filtered per branch for a cashier.
+- Stock is restored if the order insert fails for any reason (was only restored for a duplicate client_ref).
+- Tests: 172 API checks (was 138) + browser run of the new flows. migrations/0004 added.
+
 # v5 (partial: Batch A, server side)
 F-002 setup needs SETUP_TOKEN (404 if unset), atomic first-admin insert, password >=10
 F-004 role/branch read from DB per request, users.sv revocation, __Host-s cookie, constant-time compare, SECRET fail-closed, last-admin self-lockout blocked

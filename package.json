@@ -4,7 +4,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "test": "node --experimental-sqlite tests/run.mjs"
+    "test": "node --experimental-sqlite tests/run.mjs && node --experimental-sqlite tests/menu.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.45.0"

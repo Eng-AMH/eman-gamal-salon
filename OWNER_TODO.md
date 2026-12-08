@@ -1,5 +1,6 @@
 - Fill branch phones/addresses, real prices, real reviews, social links.
 - The demo services/prices/products are no longer seeded on a fresh database (set SEED_DEMO=1 only for a demo). Add real services in /admin. Existing databases keep their current data: review/delete demo services there.
+- STAFF FIRST (v5.12): booking capacity is the number of ACTIVE staff per branch. In /admin > الخبيرات add every staff member who serves customers, with her branch (do not count the cashier unless she also serves). A branch with no staff has no bookable slots. Deactivate a staff member who is on leave long-term.
 - Stations (chairs per branch) are still sample values (hair 4/2, nails 3/2, others 2/1): correct them in the Stations tab.
 - Reviews section is hidden until real reviews are added to RV in public/index.html.
 - Receipt shows no tax data; check e-invoicing/tax duties with an accountant.
@@ -20,8 +21,11 @@
 - Backups: run scripts/backup.sh weekly and keep the .sql private.
 - SEO is automatic now: /robots.txt and /sitemap.xml are generated from the domain the site is opened on; canonical + JSON-LD (BeautySalon per branch) are built from the branch data you enter in the admin (phone, address, hours, map, socials). Fill the branch data to get rich results. No ratings/prices are published.
 - Turnstile (optional bot protection for public booking): create a Turnstile widget in Cloudflare, then `npx wrangler secret put TURNSTILE_SECRET` and add var TURNSTILE_SITEKEY (public) in wrangler.toml [vars] or the dashboard. Off until both are set. If Cloudflare is unreachable while on, bookings are refused (fail-closed).
-- Staff (الخبيرات) are chosen at the cashier per sale (not in the customer booking wizard). Commission = % of the sale total after discount, shown in Reports for the chosen date range.
-- Discounts: cashier only (EGP or %), shown on the receipt and subtracted from revenue. Reports show total discounts.
+- Staff (الخبيرات) are chosen at the cashier per sale (not in the customer booking wizard). Reports shows sales per staff for the chosen date range.
+- Discounts: ADMIN only (EGP or %; log in to /cashier as admin), recorded in the audit log, shown on the receipt and subtracted from revenue. Reports show total discounts.
 - Expenses: Reports tab (date, optional branch, amount, description). Net = revenue - expenses.
 - Stock: set a number on a PRODUCT in the service form (empty = not tracked). Sales decrement it, a sale beyond stock is refused, voiding restores it. Stock is shared by all branches.
 - Translation: the 14 duplicate keys were resolved by keeping the wording that was already shown on the site (no visible change). Edit the single remaining line per key in public/app.js if you want different wording.
+- CAPACITY (v5.13): in /admin > الخدمات set "عدد الخبيرات المطلوبة" for big sessions (2-3). In /admin > الإعدادات set "خبيرات محجوزة لزباين بدون حجز" per branch, the pending-booking hold (hours) and the per-phone daily limit.
+- Turn on Turnstile (secret `TURNSTILE_SECRET` + var `TURNSTILE_SITEKEY`) - it is the real protection against fake bookings. Without it anyone can fill the calendar with fake numbers.
+- After deploying, the cron runs hourly (wrangler.toml changed): run `npm run deploy` again, not just a static upload.

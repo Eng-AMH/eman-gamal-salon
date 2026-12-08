@@ -152,9 +152,20 @@ const boot = (env) =>
       "create index if not exists ix_exp_day on expenses(day)",
       "alter table orders add column discount real default 0",
       "alter table orders add column staff_id int",
+      "alter table staff add column branch_id int",
+      "alter table orders add column booking_id int",
+      "create unique index if not exists ux_ord_bk on orders(booking_id) where booking_id is not null and status='paid'",
       "alter table services add column stock int",
       "alter table services add column t_from int",
       "alter table services add column t_to int",
+      "alter table services add column staff_need int default 1",
+      "alter table bookings add column staff_need int default 1",
+      "alter table branches add column walkin_staff int default 0",
+      "create table if not exists order_staff(order_id int not null,staff_id int not null,primary key(order_id,staff_id))",
+      "create index if not exists ix_os_staff on order_staff(staff_id)",
+      "insert or ignore into order_staff(order_id,staff_id) select id,staff_id from orders where staff_id is not null",
+      "alter table staff add column skills text",
+      "update staff set skills=(select group_concat(code) from(select distinct code from stations where code!='bath')) where skills is null",
     ])
       try {
         await env.DB.prepare(s).run();
@@ -257,6 +268,16 @@ const fits = (bs, s, e, cap) => {
   const pts = [s, ...bs.filter((b) => b.start_min > s && b.start_min < e).map((b) => b.start_min)];
   return pts.every((p) => bs.filter((b) => b.start_min <= p && p < b.end_min).length < cap);
 };
+// staff load: every booking needs `need` staff at once (a big hair session may need 2-3 people)
+const peakLoad = (bs, s, e) => {
+  const pts = [s, ...bs.filter((b) => b.start_min > s && b.start_min < e).map((b) => b.start_min)];
+  return Math.max(...pts.map((p) => bs.filter((b) => b.start_min <= p && p < b.end_min).reduce((a, b) => a + (+b.need || 1), 0)));
+};
+const staffLeft = (bs, s, e, nst, need) =>
+  nst <= 0 || need > nst ? 0 : Math.max(0, Math.floor((nst - peakLoad(bs, s, e)) / need));
+// what a staff member can do = a comma list of station codes in staff.skills ("bath" = Moroccan bath, kept apart from the general ones)
+const skl = (v) => String(v || "").split(",").filter(Boolean);
+const staffEff = (br, n) => Math.max(0, n - (+br.walkin_staff || 0));
 const dayOK = (br, date, min, today, closed, pl) => {
   if (date < today || date > addDays(today, (pl || { maxdays: MAXDAYS }).maxdays)) return false;
   if (closed) return false;
@@ -297,6 +318,12 @@ export default {
         )
           .bind(Math.floor(n / 6e5) - 200, Math.floor(n / 864e5) - 3)
           .run();
+        const ph = await env.DB.prepare("select v from cfg where k='s.pend_h'").first(),
+          phh = ph ? +ph.v : 24;
+        if (phh > 0)
+          await env.DB.prepare("update bookings set status='cancelled',status_at=? where status='pending' and created<?")
+            .bind(n, n - phh * 36e5)
+            .run();
         const rt = await env.DB.prepare("select v from cfg where k='s.retain'").first(),
           rm = rt ? +rt.v : 0;
         if (rm > 0) {
@@ -428,7 +455,7 @@ async function api(r, env, u, p) {
       .run()
       .catch(() => {});
   const RSEL =
-    "select o.*,b.name_ar bn_a,b.name_en bn_e,u.name cashier,sf.name staff from orders o left join branches b on b.id=o.branch_id left join users u on u.id=o.user_id left join staff sf on sf.id=o.staff_id";
+    "select o.*,b.name_ar bn_a,b.name_en bn_e,u.name cashier,coalesce((select group_concat(s2.name,' + ') from order_staff os join staff s2 on s2.id=os.staff_id where os.order_id=o.id),sf.name) staff from orders o left join branches b on b.id=o.branch_id left join users u on u.id=o.user_id left join staff sf on sf.id=o.staff_id";
   const rfmt = (o) => ({
     id: o.id,
     receipt_no: o.receipt_no,
@@ -444,10 +471,15 @@ async function api(r, env, u, p) {
     cashier: o.cashier,
   });
   const rcp = async (id) => rfmt(await one(RSEL + " where o.id=?", id));
-  const CAP = `NOT EXISTS(WITH cur AS(SELECT branch_id bi,date dt,station st,start_min s,end_min e FROM bookings WHERE id=?4),pts(p) AS(SELECT s FROM cur UNION SELECT x.start_min FROM bookings x,cur WHERE x.branch_id=cur.bi AND x.date=cur.dt AND x.station=cur.st AND x.id!=?4 AND x.status NOT IN('cancelled','no_show') AND x.start_min>cur.s AND x.start_min<cur.e)
+  const CAP_ST = `NOT EXISTS(WITH cur AS(SELECT branch_id bi,date dt,station st,start_min s,end_min e FROM bookings WHERE id=?4),pts(p) AS(SELECT s FROM cur UNION SELECT x.start_min FROM bookings x,cur WHERE x.branch_id=cur.bi AND x.date=cur.dt AND x.station=cur.st AND x.id!=?4 AND x.status NOT IN('cancelled','no_show') AND x.start_min>cur.s AND x.start_min<cur.e)
 SELECT 1 FROM pts,cur WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=cur.bi AND b.date=cur.dt AND b.station=cur.st AND b.id!=?4 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)>=COALESCE((SELECT seats FROM stations WHERE branch_id=cur.bi AND code=cur.st),0))`;
-  const POLD = { lead: 60, maxdays: 60, cancel_h: 4, auto: 0, retain: 0, rush: "[]" },
-    NUMK = ["lead", "maxdays", "cancel_h", "auto", "retain"];
+  const CAP_STAFF = `NOT EXISTS(WITH cur AS(SELECT branch_id bi,date dt,start_min s,end_min e,COALESCE(staff_need,1) n FROM bookings WHERE id=?4),pts(p) AS(SELECT s FROM cur UNION SELECT x.start_min FROM bookings x,cur WHERE x.branch_id=cur.bi AND x.date=cur.dt AND x.id!=?4 AND x.status NOT IN('cancelled','no_show') AND x.start_min>cur.s AND x.start_min<cur.e)
+SELECT 1 FROM pts,cur WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bookings b WHERE b.branch_id=cur.bi AND b.date=cur.dt AND b.id!=?4 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)+cur.n>(SELECT COUNT(*) FROM staff WHERE branch_id=cur.bi AND active=1))`;
+  const CAP_SK = `NOT EXISTS(WITH cur AS(SELECT branch_id bi,date dt,station st,start_min s,end_min e,COALESCE(staff_need,1) n FROM bookings WHERE id=?4),pts(p) AS(SELECT s FROM cur UNION SELECT x.start_min FROM bookings x,cur WHERE x.branch_id=cur.bi AND x.date=cur.dt AND x.station=cur.st AND x.id!=?4 AND x.status NOT IN('cancelled','no_show') AND x.start_min>cur.s AND x.start_min<cur.e)
+SELECT 1 FROM pts,cur WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bookings b WHERE b.branch_id=cur.bi AND b.date=cur.dt AND b.station=cur.st AND b.id!=?4 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)+cur.n>(SELECT COUNT(*) FROM staff WHERE branch_id=cur.bi AND active=1 AND instr(','||COALESCE(skills,'')||',',','||cur.st||',')>0))`;
+  const CAP = `(${CAP_ST} AND ${CAP_STAFF} AND ${CAP_SK})`;
+  const POLD = { lead: 60, maxdays: 60, cancel_h: 4, auto: 0, retain: 0, pend_h: 24, ph_max: 6, rush: "[]" },
+    NUMK = ["lead", "maxdays", "cancel_h", "auto", "retain", "pend_h", "ph_max"];
   const gp = async () => {
     const o = { ...POLD, wa: "", insta: "", fb: "" };
     for (const x of await all("select k,v from cfg where k like 's.%'")) {
@@ -456,13 +488,49 @@ SELECT 1 FROM pts,cur WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=cu
     }
     return o;
   };
-  const insBook = (bid, sid, code, date, time, sm, em, name, ph, ref, sv, cr, st, note) =>
+  // a pending booking holds a place only for `pend_h` hours (0 = forever); stale ones are cancelled by the system
+  const expirePending = (pl) =>
+    pl.pend_h > 0
+      ? q(
+          "update bookings set status='cancelled',status_at=? where status='pending' and created<?",
+          Date.now(),
+          Date.now() - pl.pend_h * 36e5,
+        )
+          .run()
+          .catch(() => {})
+      : null;
+  // future days where bookings would need more staff than the given active staff can cover.
+  // `stf` = the staff list that WOULD remain ([{skills}]): checks the total and every station separately.
+  const overload = async (branch, stf) => {
+    const bs = await all(
+      "select date,start_min,end_min,station,coalesce(staff_need,1) need from bookings where branch_id=? and date>=? and status in('pending','confirmed')",
+      branch,
+      cairo().date,
+    );
+    const by = {};
+    for (const b of bs) (by[b.date] = by[b.date] || []).push(b);
+    const qn = (c) => stf.filter((x) => skl(x.skills).includes(c)).length,
+      sum = (a) => a.reduce((n, b) => n + (+b.need || 1), 0);
+    return Object.keys(by)
+      .filter((d) =>
+        by[d].some((b) => {
+          const at = by[d].filter((x) => x.start_min <= b.start_min && b.start_min < x.end_min);
+          return sum(at) > stf.length || sum(at.filter((x) => x.station == b.station)) > qn(b.station);
+        }),
+      )
+      .sort();
+  };
+  const insBook = (bid, sid, code, date, time, sm, em, name, ph, ref, sv, cr, st, note, need = 1, rsv = 0) =>
     q(
-      `INSERT INTO bookings(branch_id,service_id,station,date,time,start_min,end_min,name,phone,status,ref,created,svc_ar,svc_en,price,client_ref,note)
-SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?16,?10,?11,?12,?13,?14,?15,?17
+      `INSERT INTO bookings(branch_id,service_id,station,date,time,start_min,end_min,name,phone,status,ref,created,svc_ar,svc_en,price,client_ref,note,staff_need)
+SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?16,?10,?11,?12,?13,?14,?15,?17,?18
 WHERE COALESCE((SELECT seats FROM stations WHERE branch_id=?1 AND code=?3),0)>0
 AND NOT EXISTS(WITH pts(p) AS(SELECT ?6 UNION SELECT start_min FROM bookings WHERE branch_id=?1 AND date=?4 AND station=?3 AND status NOT IN('cancelled','no_show') AND start_min>?6 AND start_min<?7)
-SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND b.date=?4 AND b.station=?3 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)>=(SELECT seats FROM stations WHERE branch_id=?1 AND code=?3))`,
+SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND b.date=?4 AND b.station=?3 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)>=(SELECT seats FROM stations WHERE branch_id=?1 AND code=?3))
+AND NOT EXISTS(WITH pts(p) AS(SELECT ?6 UNION SELECT start_min FROM bookings WHERE branch_id=?1 AND date=?4 AND status NOT IN('cancelled','no_show') AND start_min>?6 AND start_min<?7)
+SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bookings b WHERE b.branch_id=?1 AND b.date=?4 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)+?18>MAX(0,(SELECT COUNT(*) FROM staff WHERE branch_id=?1 AND active=1)-?19))
+AND NOT EXISTS(WITH pts(p) AS(SELECT ?6 UNION SELECT start_min FROM bookings WHERE branch_id=?1 AND date=?4 AND station=?3 AND status NOT IN('cancelled','no_show') AND start_min>?6 AND start_min<?7)
+SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bookings b WHERE b.branch_id=?1 AND b.date=?4 AND b.station=?3 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)+?18>MAX(0,MIN((SELECT COUNT(*) FROM staff WHERE branch_id=?1 AND active=1 AND instr(','||COALESCE(skills,'')||',',','||?3||',')>0),(SELECT COUNT(*) FROM staff WHERE branch_id=?1 AND active=1)-?19)))`,
       bid,
       sid,
       code,
@@ -480,6 +548,8 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       cr,
       st,
       note,
+      need,
+      rsv,
     ).run();
   const nU = async () => (await one("select count(*) n from users")).n;
   const sc = me && me.role == "admin" ? 0 : me && me.branch;
@@ -497,7 +567,7 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     const pls = await gp();
     return J(
       {
-        branches: await all("select * from branches"),
+        branches: (await all("select * from branches")).map(({ walkin_staff, ...b }) => b),
         services: await all("select * from services where active=1"),
         settings: {
           wa: pls.wa,
@@ -679,10 +749,12 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     const bl = await one("select blocked from cust where phone=?", ph);
     if (bl && bl.blocked) return J({ error: "full" }, 409);
     const ip = r.headers.get("cf-connecting-ip") || "x";
-    await rlw("book:ip:" + ip, 6e5, 5);
+    await rlw("book:ip:" + ip, 6e5, 20);
+    const pl = await gp();
+    await expirePending(pl);
     const pw = Math.floor(Date.now() / 864e5),
       pk = await one("select n from rl2 where k=? and w=?", "book:ph:" + ph, pw);
-    if (pk && pk.n >= 3) throw new Error("429");
+    if (pk && pk.n >= pl.ph_max) throw new Error("429");
     const sv = await one("select * from services where id=? and active=1 and cat!='product'", sid),
       br = await one("select * from branches where id=?", bid);
     if (!sv || !br) throw new Error("400");
@@ -692,7 +764,6 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       em = sm + mins,
       cz = cairo(),
       cl = await one("select 1 x from closures where branch_id=? and date=?", bid, date);
-    const pl = await gp();
     if (!dayOK(br, date, sm, cz.date, cl, pl) || !slotOK(br, mins, date, sm, cz.date, cz.min, pl, sv))
       throw new Error("400");
     {
@@ -724,9 +795,11 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       cr,
       pl.auto ? "confirmed" : "pending",
       null,
+      sv.staff_need || 1,
+      +br.walkin_staff || 0,
     );
     if (x.meta.changes != 1) return J({ error: "full" }, 409);
-    await rlw("book:ph:" + ph, 864e5, 3).catch(() => {});
+    await rlw("book:ph:" + ph, 864e5, pl.ph_max).catch(() => {});
     return J({ ok: 1, ref });
   }
   if (k == "GET /api/slots") {
@@ -738,6 +811,7 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     const sv = await one("select * from services where id=? and active=1 and cat!='product'", sid),
       br = await one("select * from branches where id=?", bid);
     if (!sv || !br) throw new Error("400");
+    await expirePending(await gp());
     const code = sv.station || sv.cat,
       mins = sv.mins || 30,
       cz = cairo(),
@@ -745,19 +819,33 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     const st = await one("select seats from stations where branch_id=? and code=?", bid, code),
       cap = st ? st.seats : 0;
     const bs = await all(
-        "select start_min,end_min from bookings where branch_id=? and date=? and station=? and status not in('cancelled','no_show')",
+        "select start_min,end_min,coalesce(staff_need,1) need from bookings where branch_id=? and date=? and station=? and status not in('cancelled','no_show')",
         bid,
         date,
         code,
       ),
       o = [];
+    const bsA = await all(
+        "select start_min,end_min,coalesce(staff_need,1) need from bookings where branch_id=? and date=? and status not in('cancelled','no_show')",
+        bid,
+        date,
+      ),
+      stfAll = await all("select skills from staff where branch_id=? and active=1", bid),
+      nst = staffEff(br, stfAll.length),
+      // only the staff who can do THIS kind of service count for it (nobody can do the Moroccan bath unless she has that skill)
+      nq = Math.min(nst, stfAll.filter((x) => skl(x.skills).includes(code)).length),
+      need = sv.staff_need || 1;
     const pl = await gp(),
       rs = rushList(pl);
     if (dayOK(br, date, 0, cz.date, cl, pl))
       for (let m = br.open_min ?? 600; m + mins <= (br.close_min ?? 1320); m += 30)
         if (slotOK(br, mins, date, m, cz.date, cz.min, pl, sv)) {
-          const ec = effCap(cap, rs, m, m + mins),
-            left = leftAt(bs, m, m + mins, ec);
+          const ec = Math.min(effCap(cap, rs, m, m + mins), Math.floor(nst / need), Math.floor(nq / need)),
+            left = Math.min(
+              leftAt(bs, m, m + mins, effCap(cap, rs, m, m + mins)),
+              staffLeft(bsA, m, m + mins, nst, need),
+              staffLeft(bs, m, m + mins, nq, need),
+            );
           o.push({ t: hhmm(m), free: left > 0 ? 1 : 0, left, cap: ec });
         }
     return J(o, 200, { "cache-control": "no-store" });
@@ -864,6 +952,10 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       !Number.isInteger(+B.id)
     )
       throw new Error("400");
+    if (await one("select 1 x from bookings where id=? and (?=0 or branch_id=?)", +B.id, sc || 0, sc || 0)) {
+      const paid = await one("select 1 x from orders where booking_id=? and status='paid'", +B.id);
+      if ((B.status == "done") != !!paid) throw new Error("409");
+    }
     const x = await q(
       `update bookings set status=?1,status_by=?2,status_at=?3 where id=?4 and (?5=0 or branch_id=?5) and (status not in('cancelled','no_show') or ?1 in('cancelled','no_show') or ${CAP})`,
       B.status,
@@ -881,7 +973,7 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
           sc || 0,
         )
       )
-        throw new Error("409");
+        return J({ error: "cap_full" }, 409);
       throw new Error("404");
     }
     await aud("booking.status", "booking", B.id, { status: B.status });
@@ -913,7 +1005,7 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     }
     const ids = [...qm.keys()],
       rows = await all(
-        `select id,price,name_ar,name_en from services where active=1 and id in (${ids.map(() => "?").join()})`,
+        `select id,price,name_ar,name_en,station,cat from services where active=1 and id in (${ids.map(() => "?").join()})`,
         ...ids,
       );
     if (rows.length != ids.length) throw new Error("400");
@@ -926,6 +1018,7 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     });
     let dsc = 0;
     if (B.discount && +B.discount.value > 0) {
+      if (me.role != "admin") throw new Error("403");
       const dv = +B.discount.value;
       if (B.discount.type == "pct") {
         if (dv > 100) throw new Error("400");
@@ -936,14 +1029,37 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       } else throw new Error("400");
     }
     tot = Math.round((tot - dsc) * 100) / 100;
-    let stf = null;
-    if (B.staff_id) {
-      stf = +B.staff_id;
+    const sids = [...new Set((Array.isArray(B.staff_ids) ? B.staff_ids : B.staff_id ? [B.staff_id] : []).map(Number))];
+    if (sids.length > 3) throw new Error("400");
+    for (const sid0 of sids)
       if (
-        !Number.isInteger(stf) ||
-        !(await one("select id from staff where id=? and active=1", stf))
+        !Number.isInteger(sid0) ||
+        !(await one("select id from staff where id=? and active=1 and branch_id=?", sid0, br))
       )
         throw new Error("400");
+    // only an expert who can do at least one of the services on the invoice may be put on it
+    const svSt = [...new Set(rows.filter((x) => x.cat != "product").map((x) => x.station || x.cat))];
+    if (svSt.length)
+      for (const sid0 of sids) {
+        const sk0 = skl((await one("select skills from staff where id=?", sid0)).skills);
+        if (!svSt.some((c) => sk0.includes(c))) throw new Error("400");
+      }
+    const stf = sids[0] || null;
+    let bkid = null;
+    if (B.booking_id) {
+      bkid = +B.booking_id;
+      if (!Number.isInteger(bkid) || bkid < 1) throw new Error("400");
+      const bk = await one(
+        "select id,service_id,status,date from bookings where id=? and branch_id=?",
+        bkid,
+        br,
+      );
+      if (!bk) throw new Error("404");
+      if (!["pending", "confirmed"].includes(bk.status) || bk.date > cairo().date)
+        throw new Error("409");
+      if (await one("select 1 x from orders where booking_id=? and status='paid'", bkid))
+        throw new Error("409");
+      if (!qm.has(bk.service_id)) throw new Error("400");
     }
     const stk = [];
     for (const x of it) {
@@ -963,8 +1079,8 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
         }
       }
     }
-    const x = await q(
-      "insert into orders(client_ref,branch_id,user_id,items,total,method,created,day,receipt_no,status,discount,staff_id) values(?,?,?,?,?,?,?,?,(select coalesce(max(receipt_no),0)+1 from orders where branch_id=?),'paid',?,?) on conflict(client_ref) do nothing",
+    const ins = q(
+      "insert into orders(client_ref,branch_id,user_id,items,total,method,created,day,receipt_no,status,discount,staff_id,booking_id) values(?,?,?,?,?,?,?,?,(select coalesce(max(receipt_no),0)+1 from orders where branch_id=?),'paid',?,?,?) on conflict(client_ref) do nothing",
       cr,
       br,
       me.id,
@@ -976,13 +1092,39 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       br,
       dsc,
       stf,
-    ).run();
+      bkid,
+    );
+    let x;
+    try {
+      const st = [ins];
+      if (bkid)
+        st.push(
+          q(
+            "update bookings set status='done',status_by=?,status_at=? where id=? and status in('pending','confirmed') and exists(select 1 from orders where booking_id=? and status='paid')",
+            me.id,
+            Date.now(),
+            bkid,
+            bkid,
+          ),
+        );
+      x = (await env.DB.batch(st))[0];
+    } catch (e) {
+      for (const y of stk)
+        await q("update services set stock=stock+? where id=?", y.n, y.id).run();
+      throw /UNIQUE/i.test(String((e && e.message) || "")) ? new Error("409") : e;
+    }
     if (x.meta.changes != 1)
       for (const y of stk) await q("update services set stock=stock+? where id=?", y.n, y.id).run();
+    if (x.meta.changes == 1)
+      for (const sid0 of sids)
+        await q("insert or ignore into order_staff(order_id,staff_id) values(?,?)", x.meta.last_row_id, sid0)
+          .run()
+          .catch(() => {});
     const o =
       x.meta.changes == 1
         ? { id: x.meta.last_row_id }
         : await one("select id from orders where client_ref=?", cr);
+    if (x.meta.changes == 1 && dsc > 0) await aud("order.discount", "order", o.id, { discount: dsc });
     return J({ ok: 1, ...(await rcp(o.id)) });
   }
   if (k == "GET /api/orders/today") {
@@ -1023,7 +1165,14 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       +B.id,
     ).run();
     if (!x.meta.changes) throw new Error("404");
-    const vo = await one("select items from orders where id=?", +B.id);
+    const vo = await one("select items,booking_id from orders where id=?", +B.id);
+    if (vo.booking_id)
+      await q(
+        "update bookings set status='confirmed',status_by=?,status_at=? where id=? and status='done'",
+        me.id,
+        Date.now(),
+        vo.booking_id,
+      ).run();
     for (const i of JSON.parse(vo.items))
       await q(
         "update services set stock=stock+? where id=? and stock is not null",
@@ -1155,30 +1304,63 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
   }
   if (k == "GET /api/staff") {
     need("cashier", "admin");
+    const bf = me.role == "admin" ? +u.searchParams.get("branch") || 0 : +me.branch || -1;
     return J(
       await all(
-        "select id,name,comm,active from staff" +
-          (me.role == "admin" ? "" : " where active=1") +
+        "select id,name,active,branch_id,skills from staff where 1=1" +
+          (me.role == "admin" ? "" : " and active=1") +
+          (bf ? " and branch_id=?" : "") +
           " order by active desc,name",
+        ...(bf ? [bf] : []),
       ),
     );
   }
   if (k == "POST /api/staff") {
     need("admin");
     const nmx = cleanName(B.name),
-      cm = +B.comm;
-    if (nmx.length < 2 || nmx.length > 40 || !(cm >= 0 && cm <= 100)) throw new Error("400");
+      sbi = +B.branch_id;
+    if (
+      nmx.length < 2 ||
+      nmx.length > 40 ||
+      !Number.isInteger(sbi) ||
+      sbi < 1 ||
+      !(await one("select id from branches where id=?", sbi))
+    )
+      throw new Error("400");
+    // what she does: a list of station codes. Missing = "general services" (every station except the Moroccan bath).
+    const codes = (await all("select distinct code from stations")).map((x) => x.code);
+    const sk = [
+      ...new Set(Array.isArray(B.skills) ? B.skills.map(String) : codes.filter((c) => c != "bath")),
+    ];
+    if (!sk.length || sk.length > 40 || sk.some((c) => !codes.includes(c))) throw new Error("400");
+    const skv = sk.join(",");
     if (B.id) {
+      const old = await one("select branch_id,active,skills from staff where id=?", +B.id);
+      const same = skl(old && old.skills).sort().join() == [...sk].sort().join();
+      if (old && old.active && old.branch_id && !B.force && (!B.active || sbi != old.branch_id || !same)) {
+        // would the remaining staff still cover the bookings already taken? (per station; both branches if she moves)
+        for (const bx of new Set([old.branch_id, sbi])) {
+          const rest = await all(
+            "select skills from staff where branch_id=? and active=1 and id!=?",
+            bx,
+            +B.id,
+          );
+          if (B.active && bx == sbi) rest.push({ skills: skv });
+          const od = await overload(bx, rest);
+          if (od.length) return J({ error: "over", over: od.length, first: od[0] }, 409);
+        }
+      }
       const x = await q(
-        "update staff set name=?,comm=?,active=? where id=?",
+        "update staff set name=?,active=?,branch_id=?,skills=? where id=?",
         nmx,
-        cm,
         B.active ? 1 : 0,
+        sbi,
+        skv,
         +B.id,
       ).run();
       if (!x.meta.changes) throw new Error("404");
-    } else await q("insert into staff(name,comm,active) values(?,?,1)", nmx, cm).run();
-    await aud("staff.save", "staff", B.id || "new", { comm: cm });
+    } else await q("insert into staff(name,active,branch_id,skills) values(?,1,?,?)", nmx, sbi, skv).run();
+    await aud("staff.save", "staff", B.id || "new", { branch: sbi, skills: skv });
     return J({ ok: 1 });
   }
   if (k == "GET /api/expenses") {
@@ -1230,7 +1412,10 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
   }
   if (k == "GET /api/settings") {
     need("admin");
-    return J(await gp());
+    return J({
+      ...(await gp()),
+      ws: Object.fromEntries((await all("select id,walkin_staff w from branches")).map((x) => [x.id, x.w || 0])),
+    });
   }
   if (k == "POST /api/settings") {
     need("admin");
@@ -1250,6 +1435,8 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
       cancel_h: n(B.cancel_h, 0, 168),
       auto: n(B.auto ? 1 : 0, 0, 1),
       retain: n(B.retain || 0, 0, 120),
+      pend_h: n(B.pend_h ?? 24, 0, 168),
+      ph_max: n(B.ph_max ?? 6, 1, 30),
       insta: u2(B.insta),
       fb: u2(B.fb),
       wa: B.wa
@@ -1332,6 +1519,8 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
         null,
         "confirmed",
         note,
+        sv.staff_need || 1,
+        0,
       );
     if (x.meta.changes != 1) return J({ error: "full" }, 409);
     await aud("booking.manual", "booking", ref, { date, time });
@@ -1415,6 +1604,8 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     )
       throw new Error("400");
     if (stn && !(await one("select 1 x from stations where code=?", stn))) throw new Error("400");
+    const sneed = B.staff_need == null || B.staff_need === "" ? 1 : +B.staff_need;
+    if (!(Number.isInteger(sneed) && sneed >= 1 && sneed <= 3)) throw new Error("400");
     const tw = (v) => (v === "" || v == null ? null : /^([01]\d|2[0-3]):(00|30)$/.test(String(v)) ? mm(String(v)) : NaN),
       tf = tw(B.t_from),
       tt = tw(B.t_to);
@@ -1438,17 +1629,21 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
           : null;
     id
       ? await q(
-          "update services set cat=?,station=?,name_ar=?,name_en=?,price=?,mins=?,img=?,active=?,stock=?,t_from=?,t_to=? where id=?",
+          "update services set cat=?,station=?,name_ar=?,name_en=?,price=?,mins=?,img=?,active=?,stock=?,t_from=?,t_to=?,staff_need=? where id=?",
           ...v,
           stock,
           tfv,
           ttv,
+          B.cat == "product" ? 1 : sneed,
           id,
         ).run()
       : await q(
-          "insert into services(cat,station,name_ar,name_en,price,mins,img,active,stock,t_from,t_to) values(?,?,?,?,?,?,?,?,?,?,?)",
+          "insert into services(cat,station,name_ar,name_en,price,mins,img,active,stock,t_from,t_to,staff_need) values(?,?,?,?,?,?,?,?,?,?,?,?)",
           ...v,
           stock,
+          tfv,
+          ttv,
+          B.cat == "product" ? 1 : sneed,
         ).run();
     await aud("service.save", "service", id || "new", { price: pr, active: B.active ? 1 : 0 });
     return J({ ok: 1 });
@@ -1462,6 +1657,8 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     need("admin");
     if (B.map_url != null && B.map_url !== "" && !/^https:\/\/\S{3,300}$/.test(B.map_url))
       throw new Error("400");
+    const wsv = B.walkin_staff == null || B.walkin_staff === "" ? null : +B.walkin_staff;
+    if (wsv != null && !(Number.isInteger(wsv) && wsv >= 0 && wsv <= 20)) throw new Error("400");
     const v = [B.name_ar, B.name_en, B.phone || "", B.address || ""];
     const hv = [
       Number.isInteger(+B.open_min) ? +B.open_min : null,
@@ -1470,10 +1667,11 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
     ];
     if (B.id) {
       await q(
-        "update branches set name_ar=?,name_en=?,phone=?,address=?,open_min=coalesce(?,open_min),close_min=coalesce(?,close_min),off_day=?,map_url=coalesce(?,map_url) where id=?",
+        "update branches set name_ar=?,name_en=?,phone=?,address=?,open_min=coalesce(?,open_min),close_min=coalesce(?,close_min),off_day=?,map_url=coalesce(?,map_url),walkin_staff=coalesce(?,walkin_staff) where id=?",
         ...v,
         ...hv,
         B.map_url == null ? null : B.map_url,
+        wsv,
         B.id,
       ).run();
     } else {
@@ -1483,25 +1681,7 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
   }
   if (k == "DELETE /api/branches") {
     need("admin");
-    const id = +u.searchParams.get("id");
-    if (!Number.isInteger(id) || id < 1 || !(await one("select id from branches where id=?", id)))
-      throw new Error("404");
-    if ((await one("select count(*) n from branches")).n <= 1) return J({ error: "last_branch" }, 409);
-    const busy =
-      (await one("select count(*) n from users where branch_id=? and active=1", id)).n +
-      (await one(
-        "select count(*) n from bookings where branch_id=? and status in ('pending','confirmed') and date>=?",
-        id,
-        cairo().date,
-      )).n;
-    if (busy) return J({ error: "branch_busy" }, 409);
-    await env.DB.batch([
-      q("delete from stations where branch_id=?", id),
-      q("delete from closures where branch_id=?", id),
-      q("delete from branches where id=?", id),
-    ]);
-    await aud("branch.delete", "branch", id, {});
-    return J({ ok: 1 });
+    return J({ error: "no_delete" }, 403);
   }
   if (k == "GET /api/users") {
     need("admin");
@@ -1664,12 +1844,12 @@ SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND
         to,
       ),
       byStaff: await all(
-        "select s.id,s.name,s.comm,coalesce(sum(o.total),0) s,count(o.id) c from orders o join staff s on s.id=o.staff_id where " +
+        "select s.id,s.name,round(coalesce(sum(o.total*1.0/k.n),0),2) s,count(o.id) c from orders o join order_staff os on os.order_id=o.id join staff s on s.id=os.staff_id join (select order_id oid,count(*) n from order_staff group by order_id) k on k.oid=o.id where " +
           pd
             .replace(/status/, "o.status")
             .replace("day>=?", "o.day>=?")
             .replace("day<=?", "o.day<=?") +
-          " group by s.id order by 4 desc",
+          " group by s.id order by 3 desc",
         fr,
         to,
       ),

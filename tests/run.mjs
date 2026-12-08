@@ -55,8 +55,11 @@ r = await api("POST", "/api/services", { cat: "product", name_ar: "كريم", na
 r = await api("POST", "/api/services", { cat: "hair", station: "hair", name_ar: "قص", name_en: "Cut", price: 200, mins: 30, active: 1 }); ok(r.s === 200, "svc ok");
 
 // staff + booking
-r = await api("POST", "/api/staff", { name: "Mona", comm: 10 }); ok(r.s === 200, "staff add");
-r = await api("GET", "/api/staff"); const staffId = r.j[0]?.id; ok(!!staffId, "staff list");
+r = await api("POST", "/api/staff", { name: "Mona", comm: 10 }); ok(r.s === 400, "staff without branch 400", r.s);
+r = await api("POST", "/api/staff", { name: "Mona", comm: 10, branch_id: 9999 }); ok(r.s === 400, "staff unknown branch 400", r.s);
+r = await api("POST", "/api/staff", { name: "Mona", comm: 10, branch_id: bid }); ok(r.s === 200, "staff add");
+for (let i = 1; i <= 5; i++) await api("POST", "/api/staff", { name: "Extra" + i, comm: 0, branch_id: bid });
+r = await api("GET", "/api/staff"); const staffId = r.j.find((x) => x.name === "Mona")?.id; ok(!!staffId && r.j.length === 6 && r.j.every((x) => x.branch_id === bid), "staff list", JSON.stringify(r.j));
 const ps = (await api("GET", "/api/public", undefined, { nocookie: true })).j.services;
 const cut = ps.find((s) => s.name_en === "Cut"), cream = ps.find((s) => s.name_en === "Cream");
 ok(cut && cream, "new services visible");
@@ -95,15 +98,18 @@ r = await api("PATCH", "/api/bookings", { id: victim.id, status: "weird" }); ok(
 // cashier
 await login("cash1", "longpassword1");
 const items = [{ id: cut.id, qty: 2 }, { id: cream.id, qty: 1 }];
-r = await api("POST", "/api/orders", { items, method: "cash", client_ref: "ord-aaaaaaaa-1", discount: { type: "pct", value: 10 }, staff_id: staffId });
-ok(r.s === 200 && r.j.receipt_no === 1 && r.j.total === 450 && r.j.discount === 50 && r.j.staff === "Mona", "order w/ discount+staff", JSON.stringify(r.j));
-const r2 = await api("POST", "/api/orders", { items, method: "cash", client_ref: "ord-aaaaaaaa-1", discount: { type: "pct", value: 10 }, staff_id: staffId }); ok(r2.j.receipt_no === 1, "double submit same receipt");
+r = await api("POST", "/api/orders", { items, method: "cash", client_ref: "ord-aaaaaaaa-0", discount: { type: "pct", value: 10 }, staff_id: staffId }); ok(r.s === 403, "cashier cannot discount", r.s);
+r = await api("POST", "/api/orders", { items, method: "cash", client_ref: "ord-aaaaaaaa-0", discount: { type: "pct", value: 100 } }); ok(r.s === 403, "cashier cannot 100% discount", r.s);
+r = await api("POST", "/api/orders", { items, method: "cash", client_ref: "ord-aaaaaaaa-1", staff_id: staffId });
+ok(r.s === 200 && r.j.receipt_no === 1 && r.j.total === 500 && r.j.discount === 0 && r.j.staff === "Mona", "order w/ staff, no discount", JSON.stringify(r.j));
+const r2 = await api("POST", "/api/orders", { items, method: "cash", client_ref: "ord-aaaaaaaa-1", staff_id: staffId }); ok(r2.j.receipt_no === 1, "double submit same receipt");
+r = await api("GET", "/api/staff"); ok(r.s === 200 && r.j.length === 6 && r.j.every((x) => x.branch_id === bid && x.active === 1), "cashier sees only own-branch staff", JSON.stringify(r.j).slice(0, 200));
 r = await api("POST", "/api/orders", { items: [{ id: cut.id, qty: 1 }], method: "card", client_ref: "ord-aaaaaaaa-2" }); ok(r.j.receipt_no === 2, "receipt 2 no gap", JSON.stringify(r.j));
 r = await api("POST", "/api/orders", { items: [{ id: cream.id, qty: 3 }], method: "cash", client_ref: "ord-aaaaaaaa-3" }); ok(r.s === 409, "stock oversell 409 (2 left)", r.s);
-r = await api("POST", "/api/orders", { items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "ord-aaaaaaaa-4", discount: { type: "egp", value: 9999 } }); ok(r.s === 400, "discount > subtotal 400", r.s);
+r = await api("POST", "/api/orders", { items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "ord-aaaaaaaa-4", discount: { type: "egp", value: 9999 } }); ok(r.s === 403, "cashier discount refused even if absurd", r.s);
 r = await api("POST", "/api/orders", { items: [{ id: cut.id, qty: 0 }], method: "cash", client_ref: "ord-aaaaaaaa-5" }); ok(r.s === 400, "qty 0 400", r.s);
 r = await api("GET", "/api/orders/today"); ok(r.s === 200 && r.j.length === 2 && r.j[0].receipt_no === 2 && r.j[1].staff === "Mona", "orders today", JSON.stringify(r.j).slice(0, 200));
-r = await api("GET", "/api/zreport"); ok(r.s === 200 && r.j.total.s === 650, "zreport total", JSON.stringify(r.j));
+r = await api("GET", "/api/zreport"); ok(r.s === 200 && r.j.total.s === 700, "zreport total", JSON.stringify(r.j));
 r = await api("GET", "/api/users"); ok(r.s === 403, "cashier blocked from admin api", r.s);
 
 // concurrent orders -> unique, gap-free receipts
@@ -116,6 +122,29 @@ r = await api("POST", "/api/orders/void", { id: 1, reason: "test" }); ok(r.s ===
 r = await api("POST", "/api/orders/void", { id: 1, reason: "test" }); ok(r.s === 404, "void twice 404", r.s);
 const svcs = (await api("GET", "/api/services")).j; ok(svcs.find((s) => s.id === cream.id).stock === 3, "stock restored on void", JSON.stringify(svcs.find((s) => s.id === cream.id)));
 r = await api("GET", "/api/reports"); ok(r.s === 200, "reports", r.s);
+
+// admin discount (only admin can discount) + validation
+r = await api("POST", "/api/orders", { branch_id: bid, items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "adm-aaaaaaaa-1", discount: { type: "pct", value: 10 } }); ok(r.s === 200 && r.j.discount === 20 && r.j.total === 180, "admin discount ok", JSON.stringify(r.j));
+r = await api("POST", "/api/orders", { branch_id: bid, items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "adm-aaaaaaaa-2", discount: { type: "egp", value: 9999 } }); ok(r.s === 400, "admin discount > subtotal 400", r.s);
+ok(!!(await env.DB.prepare("select 1 x from audit where action='order.discount'").first()), "discount audited");
+
+// booking <-> invoice link
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
+const tomorrow = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date(Date.now() + 864e5));
+const mkB = async (ref, date, br = bid, st = "confirmed") => (await env.DB.prepare("insert into bookings(branch_id,service_id,station,date,time,start_min,end_min,name,phone,status,ref,created,svc_ar,svc_en,price) values(?,?,'hair',?,'11:00',660,690,'Link Test','201055500000',?,?,?,'قص','Cut',200)").bind(br, cut.id, date, st, ref, Date.now()).run()).meta.last_row_id;
+const bkA = await mkB("LINKA001", today), bkF = await mkB("LINKF001", tomorrow), bkOther = await mkB("LINKO001", today, 2);
+r = await api("PATCH", "/api/bookings", { id: bkA, status: "done" }); ok(r.s === 409, "cannot mark done without invoice", r.s);
+r = await api("POST", "/api/orders", { branch_id: bid, booking_id: bkF, items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "lnk-aaaaaaaa-f" }); ok(r.s === 409, "future booking cannot be collected", r.s);
+r = await api("POST", "/api/orders", { branch_id: bid, booking_id: bkOther, items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "lnk-aaaaaaaa-o" }); ok(r.s === 404, "other-branch booking refused", r.s);
+r = await api("POST", "/api/orders", { branch_id: bid, booking_id: bkA, items: [{ id: cream.id, qty: 1 }], method: "cash", client_ref: "lnk-aaaaaaaa-w" }); ok(r.s === 400, "invoice must include the booked service", r.s);
+r = await api("POST", "/api/orders", { branch_id: bid, booking_id: bkA, items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "lnk-aaaaaaaa-1" }); ok(r.s === 200, "pay booking", JSON.stringify(r.j));
+const linkedOrder = r.j.id;
+ok((await env.DB.prepare("select status from bookings where id=?").bind(bkA).first()).status === "done", "booking becomes done after payment");
+r = await api("POST", "/api/orders", { branch_id: bid, booking_id: bkA, items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "lnk-aaaaaaaa-2" }); ok(r.s === 409, "booking cannot be paid twice", r.s);
+r = await api("PATCH", "/api/bookings", { id: bkA, status: "cancelled" }); ok(r.s === 409, "paid booking cannot be cancelled", r.s);
+r = await api("POST", "/api/orders/void", { id: linkedOrder, reason: "link test" }); ok(r.s === 200, "void linked order", r.s);
+ok((await env.DB.prepare("select status from bookings where id=?").bind(bkA).first()).status === "confirmed", "voiding the invoice reopens the booking");
+r = await api("POST", "/api/orders", { branch_id: bid, booking_id: bkA, items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "lnk-aaaaaaaa-3" }); ok(r.s === 200, "booking can be paid again after void", r.s);
 
 // per-service hours + rush windows
 const svBody = (o) => ({ id: svc.id, cat: svc.cat, station: svc.station, name_ar: svc.name_ar, name_en: svc.name_en, price: svc.price, mins: svc.mins, img: svc.img, active: 1, ...o });
@@ -133,14 +162,105 @@ await api("POST", "/api/settings", { ...S0, rush: [] });
 await api("POST", "/api/services", svBody({ t_from: "", t_to: "" }));
 sl = await slotsNow(); ok(sl.length > 3 && sl.some((x) => x.left >= 1 && x.cap >= 1), "window cleared, slots report seats left", sl.length);
 
-// branches: adding is blocked, deleting is guarded
+// branches: adding and deleting are both disabled (renaming stays)
 r = await api("POST", "/api/branches", { name_ar: "x", name_en: "x" }); ok(r.s === 403 && r.j.error === "no_add", "branch add blocked", r.s);
-const nb = (await env.DB.prepare("insert into branches(name_ar,name_en) values('tmp','tmp')").run()).meta.last_row_id;
-r = await api("DELETE", "/api/branches?id=" + nb); ok(r.s === 200, "branch delete ok", r.s);
-r = await api("DELETE", "/api/branches?id=" + nb); ok(r.s === 404, "branch delete missing 404", r.s);
-const busyB = (await env.DB.prepare("select branch_id b from users where branch_id is not null and active=1 limit 1").first());
-if (busyB) { r = await api("DELETE", "/api/branches?id=" + busyB.b); ok(r.s === 409 && r.j.error === "branch_busy", "branch with staff refused", r.s); }
-r = await api("DELETE", "/api/branches"); ok(r.s === 404, "branch delete without id", r.s);
+r = await api("DELETE", "/api/branches?id=" + bid); ok(r.s === 403 && r.j.error === "no_delete", "branch delete blocked", r.s);
+r = await api("DELETE", "/api/branches?id=2"); ok(r.s === 403, "branch 2 delete blocked", r.s);
+ok((await env.DB.prepare("select count(*) n from branches").first()).n >= 2, "branches still there");
+r = await api("POST", "/api/branches", { id: 2, name_ar: "فرع كفر سعد", name_en: "Kafr Saad 2" }); ok(r.s === 200, "branch rename ok", r.s);
+
+// capacity = active staff of the branch (v5.12): second branch starts with no staff
+{
+  const b2 = 2, nails = ps.find((x) => x.cat === "nails");
+  await login("admin", "Passw0rd!!x");
+  const slotsFor = async (sv) => (await api("GET", `/api/slots?branch=${b2}&service=${sv.id}&date=${day()}`, undefined, { nocookie: true })).j;
+  const book2 = (sv, n, t) => api("POST", "/api/book", { branch_id: b2, service_id: sv.id, date: day(), time: t, name: "Staffcap " + n, phone: "0107770000" + n, consent: true, client_ref: "stc-" + n + "-aaaaaaaa" }, { nocookie: true, ip: "11.11.11." + n });
+  let s2 = await slotsFor(cut); ok(s2.length > 3 && s2.every((x) => x.free === 0 && x.cap === 0), "no staff in branch -> no bookable slot", JSON.stringify(s2.slice(0, 2)));
+  r = await book2(cut, 0, "12:00"); ok(r.s === 409, "no staff -> booking refused", r.s);
+  r = await api("POST", "/api/staff", { name: "B2 one", comm: 0, branch_id: b2 }); ok(r.s === 200, "add staff to branch 2");
+  s2 = await slotsFor(cut); const t0 = s2.find((x) => x.free).t; ok(s2.find((x) => x.t === t0).cap === 1, "capacity = 1 staff (station has 2 seats)", JSON.stringify(s2.find((x) => x.t === t0)));
+  r = await book2(cut, 1, t0); ok(r.s === 200, "first booking ok", JSON.stringify(r.j));
+  r = await book2(cut, 2, t0); ok(r.s === 409, "second simultaneous booking refused (1 staff, 2 chairs)", r.s);
+  r = await api("POST", "/api/staff", { name: "B2 two", comm: 0, branch_id: b2 }); ok(r.s === 200, "second staff");
+  r = await book2(cut, 3, t0); ok(r.s === 200, "second booking ok with 2 staff", r.s);
+  r = await book2(nails, 4, t0); ok(r.s === 409, "third booking in ANOTHER station refused: staff count is shared across stations", r.s);
+  const s3 = await slotsFor(nails); ok(s3.find((x) => x.t === t0).free === 0, "slots endpoint agrees");
+  const stf2 = (await api("GET", "/api/staff?branch=2")).j; ok(stf2.length === 2 && stf2.every((x) => x.branch_id === 2), "staff list filter by branch");
+  // reactivation also respects staff count
+  const bks2 = (await api("GET", "/api/bookings?branch=2&limit=200")).j.filter((x) => x.time === t0 && x.date === day());
+  r = await api("PATCH", "/api/bookings", { id: bks2[0].id, status: "cancelled" }); ok(r.s === 200, "cancel one");
+  const taker2 = await book2(nails, 5, t0); ok(taker2.s === 200, "freed place can be taken", taker2.s);
+  r = await api("PATCH", "/api/bookings", { id: bks2[0].id, status: "confirmed" }); ok(r.s === 409 && r.j.error === "cap_full", "reactivating over staff count -> 409 cap_full", JSON.stringify(r.j));
+  const stfRow = (await api("GET", "/api/staff?branch=2")).j[0];
+  r = await api("POST", "/api/staff", { id: stfRow.id, name: stfRow.name, comm: 0, active: 1, branch_id: 99 }); ok(r.s === 400, "staff edit to unknown branch 400", r.s);
+}
+
+
+// ---- v5.13: staff needed per service, walk-in reserve, pending hold, multi-staff invoice
+{
+  const B2 = 2, dayN = (n) => new Date(Date.now() + n * 864e5 + 2 * 36e5).toISOString().slice(0, 10);
+  await login("admin", "Passw0rd!!x");
+  const slotsOn = async (b, sv, d) => (await api("GET", `/api/slots?branch=${b}&service=${sv}&date=${d}`, undefined, { nocookie: true })).j;
+  const setCfg = async (p) => { const cur = (await api("GET", "/api/settings")).j; return api("POST", "/api/settings", { ...cur, rush: JSON.parse(cur.rush || "[]"), ...p }); };
+  const bookOn = (sv, d, t, n, ip) => api("POST", "/api/book", { branch_id: B2, service_id: sv.id, date: d, time: t, name: "V513 " + n, phone: "010999" + String(10000 + n), consent: true, client_ref: "v513-" + n + "-aaaaaaaa" }, { nocookie: true, ip: ip || "12.12.12." + n });
+  const cutSv = (await api("GET", "/api/services")).j.find((x) => x.cat === "hair" && x.mins > 0 && x.active);
+  r = await api("POST", "/api/services", { cat: "hair", station: "hair", name_ar: "جلسة شعر كبيرة", name_en: "Big Hair Session", price: 900, mins: 60, staff_need: 4, active: true }); ok(r.s === 400, "staff_need 4 rejected", r.s);
+  r = await api("POST", "/api/services", { cat: "hair", station: "hair", name_ar: "جلسة شعر كبيرة", name_en: "Big Hair Session", price: 900, mins: 60, staff_need: 2, t_from: "10:00", t_to: "20:00", active: true }); ok(r.s === 200, "create service needing 2 staff", r.s);
+  const big = (await api("GET", "/api/services")).j.find((x) => x.name_en === "Big Hair Session");
+  ok(big && big.staff_need === 2, "staff_need stored", JSON.stringify(big));
+  ok(big && big.t_from === 600 && big.t_to === 1200, "time window saved on CREATE (was silently dropped before)", JSON.stringify(big));
+  let dd = null, t = null;
+  for (let n = 4; n <= 16 && !dd; n++) { const sl = await slotsOn(B2, big.id, dayN(n)); const f = Array.isArray(sl) && sl.find((x) => x.free > 0); if (f) { dd = dayN(n); t = f.t; } }
+  ok(!!dd, "found a free day for the 2-staff service on branch 2");
+  if (dd) {
+    r = await bookOn(big, dd, t, 1); ok(r.s === 200, "2-staff booking accepted (branch 2 has 2 staff)", JSON.stringify(r.j));
+    const refBig = r.j.ref;
+    r = await bookOn(cutSv, dd, t, 2); ok(r.s === 409, "no staff left for another booking at the same time", r.s);
+    let sl = await slotsOn(B2, cutSv.id, dd); ok(sl.find((x) => x.t === t).free === 0, "slots show that time full");
+    // deactivating a staff member that existing bookings need must warn first
+    const stfRow = (await api("GET", "/api/staff?branch=2")).j.find((x) => x.active);
+    r = await api("POST", "/api/staff", { id: stfRow.id, name: stfRow.name, branch_id: B2, active: false }); ok(r.s === 409 && r.j.error === "over" && r.j.over >= 1, "deactivation blocked with warning when bookings need her", JSON.stringify(r.j));
+    r = await api("POST", "/api/staff", { id: stfRow.id, name: stfRow.name, branch_id: B2, active: false, force: true }); ok(r.s === 200, "forced deactivation allowed");
+    r = await api("POST", "/api/staff", { id: stfRow.id, name: stfRow.name, branch_id: B2, active: true }); ok(r.s === 200, "re-activation fine (no warning when adding capacity)");
+    // walk-in reserve: online booking keeps 1 staff free, salon (manual) bookings use everyone
+    const pb = (await api("GET", "/api/public", undefined, { nocookie: true })).j.branches.find((b) => b.id === B2);
+    ok(!("walkin_staff" in pb), "walk-in reserve not exposed publicly");
+    const bk = (await api("GET", "/api/bookings?branch=2&limit=200")).j.find((x) => x.ref === refBig);
+    r = await api("PATCH", "/api/bookings", { id: bk.id, status: "cancelled" }); ok(r.s === 200, "cancel big booking");
+    r = await api("POST", "/api/branches", { id: B2, name_ar: pb.name_ar, name_en: pb.name_en, walkin_staff: 1 }); ok(r.s === 200, "set walk-in reserve = 1");
+    ok(((await api("GET", "/api/settings")).j.ws || {})[B2] === 1, "reserve readable by admin");
+    sl = await slotsOn(B2, big.id, dd); ok(sl.every((x) => x.free === 0), "2-staff service not bookable online when 1 staff is reserved");
+    sl = await slotsOn(B2, cutSv.id, dd); ok(sl.find((x) => x.t === t).cap === 1 && sl.find((x) => x.t === t).free === 1, "normal service sees capacity 1");
+    r = await bookOn(big, dd, t, 3); ok(r.s === 409, "online booking of 2-staff service refused with reserve", r.s);
+    r = await api("POST", "/api/bookings/manual", { branch_id: B2, service_id: big.id, name: "Manual Big", phone: "01099910001", date: dd, time: t }); ok(r.s === 200, "salon can still book it manually (uses all staff)", JSON.stringify(r.j));
+    r = await api("POST", "/api/branches", { id: B2, name_ar: pb.name_ar, name_en: pb.name_en, walkin_staff: 99 }); ok(r.s === 400, "reserve > 20 rejected", r.s);
+    await api("POST", "/api/branches", { id: B2, name_ar: pb.name_ar, name_en: pb.name_en, walkin_staff: 0 });
+    // pending hold
+    const dd2 = (() => { for (let n = 17; n <= 30; n++) return dayN(n); })();
+    sl = await slotsOn(B2, cutSv.id, dd2); const f2 = Array.isArray(sl) && sl.find((x) => x.free > 0);
+    if (f2) {
+      r = await setCfg({ pend_h: 1, ph_max: 1 }); ok(r.s === 200, "settings: pending hold + phone limit saved", JSON.stringify(r.j));
+      r = await bookOn(cutSv, dd2, f2.t, 7); ok(r.s === 200, "booking pending", JSON.stringify(r.j));
+      const refP = r.j.ref;
+      r = await bookOn(cutSv, dd2, f2.t, 7, "12.12.12.77"); ok(r.s === 200 || r.s === 429, "same phone again handled", r.s);
+      r = await api("POST", "/api/book", { branch_id: B2, service_id: cutSv.id, date: dd2, time: f2.t, name: "V513 phone", phone: "01099910007", consent: true, client_ref: "v513-phone-bbbbbbbb" }, { nocookie: true, ip: "12.12.12.78" }); ok(r.s === 429, "per-phone daily limit honours the setting (1)", r.s);
+      await env.DB.prepare("update bookings set created=? where ref=?").bind(Date.now() - 2 * 36e5, refP).run();
+      await slotsOn(B2, cutSv.id, dd2);
+      ok((await env.DB.prepare("select status from bookings where ref=?").bind(refP).first()).status === "cancelled", "stale pending booking auto-cancelled after the hold");
+      await setCfg({ pend_h: 24, ph_max: 6 });
+    }
+  }
+  // several staff on one invoice: sales split equally in the report
+  const sb = (await api("GET", "/api/staff?branch=" + bid)).j.filter((x) => x.name === "Extra1" || x.name === "Extra2");
+  const it = [{ id: svc.id, qty: 1 }];
+  r = await api("POST", "/api/orders", { items: it, method: "cash", client_ref: "ord-multi-0001", branch_id: bid, staff_ids: [sb[0].id, sb[1].id] });
+  ok(r.s === 200 && r.j.staff.includes(" + ") && r.j.staff.includes("Extra1") && r.j.staff.includes("Extra2"), "invoice with two staff shows both names", JSON.stringify(r.j));
+  r = await api("POST", "/api/orders", { items: it, method: "cash", client_ref: "ord-multi-0002", branch_id: bid, staff_ids: [1, 2, 3, 4] }); ok(r.s === 400, "more than 3 staff on an invoice refused", r.s);
+  r = await api("GET", "/api/reports?from=" + dayN(-1) + "&to=" + dayN(1));
+  const e1 = r.j.byStaff.find((x) => x.name === "Extra1"), e2 = r.j.byStaff.find((x) => x.name === "Extra2");
+  ok(e1 && e2 && e1.s === svc.price / 2 && e2.s === svc.price / 2 && e1.c === 1 && !("comm" in e1), "report splits a shared invoice equally, no commission", JSON.stringify([e1, e2]));
+  ok(((await env.DB.prepare("select count(*) n from order_staff").first()).n) >= 3, "legacy single-staff orders were back-filled into order_staff");
+}
 
 // login IP limit (20) + user limit (5)
 let last; for (let i = 0; i < 6; i++) last = await login("ghost" + i, "nopenopenope", "9.9.9.9"); 

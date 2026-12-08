@@ -12,6 +12,7 @@ with sync_playwright() as p:
     adm=br.new_context(); ap=adm.new_page()
     r=ap.request.post(B+"/api/setup",headers=H,data=json.dumps({"token":"tok-123","username":"admin","password":"Passw0rd!!x","name":"Boss"})); ok(r.status==200,"setup")
     ok(ap.request.post(B+"/api/login",headers=H,data=json.dumps({"username":"admin","password":"Passw0rd!!x"})).status==200,"admin api login")
+    for b in (1,2): ok(ap.request.post(B+"/api/staff",headers=H,data=json.dumps({"name":"Staff%d"%b,"comm":0,"branch_id":b})).status==200,"staff for branch %d (capacity = staff count)"%b)
     # ---- negative control: CSP must block inline script + inline handler
     pg.goto(B+"/"); pg.wait_for_selector("[data-click=i5] >> visible=true")
     pg.evaluate("const s=document.createElement('script');s.textContent='window.__x=1';document.head.appendChild(s)"); pg.wait_for_timeout(150)

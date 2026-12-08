@@ -1,4 +1,4 @@
-# Eman Gamal Beauty Salon (v5.2) - Cloudflare Workers + D1
+# Eman Gamal Beauty Salon (v5.14) - Cloudflare Workers + D1
 
 Booking site (`/`), booking lookup/cancel (`/b`), cashier (`/cashier`, installable), admin (`/admin`).
 Vanilla JS, no framework. Runs on the Cloudflare free plan (Workers + D1).
@@ -24,8 +24,11 @@ Cloudflare dashboard > Workers & Pages > your worker > Settings > Domains & Rout
 - Z-report (end of day): cashier screen > "Z" button. It is a printout of the system's records, not a cash count and not a tax report.
 - Customers: Customers tab has note, block online booking, export one customer's data (CSV), erase one customer's name/phone.
 - Data retention: Settings > retention months (0 = off).
-- Reports/exports: Reports tab (CSV for bookings, orders, customers), discounts, expenses (add them there) and net income, staff sales and commission.
-- Staff: 'الخبيرات' tab. Pick her at the cashier when selling. Discounts and product stock are set/used at the cashier and in the service form.
+- Reports/exports: Reports tab (CSV for bookings, orders, customers), discounts, expenses (add them there) and net income, staff sales.
+- Staff: 'الخبيرات' tab. Each staff member belongs to a branch and the number of ACTIVE staff is the maximum number of bookings at the same time in that branch. Each expert has a list of what she does (tick it when you add her): she only appears at the cashier for those services, and only counts toward online booking for those sections. 'خدمات' = everything except the Moroccan bath. Pick her at the cashier when selling. Discounts are admin-only (log in to /cashier as admin). Booking payment: cashier > bell icon > "تحصيل الحجز"; product stock is set in the service form and in the service form.
+
+## Loading the price list and staff (v5.14, once)
+After deploying: open the site once, then run `migrations/0006_menu_and_staff_2026.sql` (D1 console in the Cloudflare dashboard, or `npx wrangler d1 execute eman-gamal-salon-db --remote --file migrations/0006_menu_and_staff_2026.sql`). It replaces the old services with the brochure menu, sets the sections and chairs, and adds the staff with what each one does. Then check Admin > Stations (chairs) and Admin > الخبيرات.
 
 ## Backup and restore
 - Export: `./scripts/backup.sh <database-name>` (find the name with `npx wrangler d1 list`). Windows: `scripts\backup.bat <name>`. Do it weekly at least. Service images are stored inside the database, so the file grows with the number of photos. Keep the file private: it has phone numbers and password hashes.
@@ -43,7 +46,7 @@ Cloudflare dashboard > Workers & Pages > your worker > Settings > Domains & Rout
 - Brand: the source logo is `brand/Asset_1.png` (not published). `python3 scripts/build-brand-assets.py` regenerates the favicon, app icons and `og-image.png` from it. The home page (`/`) is served through the worker so that `og:image`/`og:url` become absolute URLs.
 
 ## Tests
-`npm test` runs 54 API integration checks against the worker using a Node `node:sqlite` stand-in for D1 (Node 22+). It does not replace a staging run with `wrangler dev`.
+`npm test` runs 172 API integration checks against the worker using a Node `node:sqlite` stand-in for D1 (Node 22+). It does not replace a staging run with `wrangler dev`.
 
 `tests/ui` holds the browser checks (needs `pip install playwright` + Chromium): start `node --experimental-sqlite tests/ui/server.mjs`, then run `python3 tests/ui/ui.py` and `python3 tests/ui/ui2.py` (restart the server between runs: each starts from an empty database).
 

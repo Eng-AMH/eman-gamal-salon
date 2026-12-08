@@ -30,7 +30,7 @@ with sync_playwright() as p:
     d0=pg.evaluate("document.documentElement.dir"); pg.click("[data-click=a5]"); pg.wait_for_timeout(200); ok(pg.evaluate("document.documentElement.dir")!=d0,"admin: language toggle")
     br_id=pg.request.get(B+"/api/public").json()["branches"][0]["id"]
     ok(pg.request.post(B+"/api/users",headers=H,data=json.dumps({"username":"cash1","name":"Cashier","password":"longpassword1","role":"cashier","branch_id":br_id,"active":1})).status==200,"cashier created")
-    ok(pg.request.post(B+"/api/staff",headers=H,data=json.dumps({"name":"Mona","comm":10})).status==200,"staff created")
+    ok(pg.request.post(B+"/api/staff",headers=H,data=json.dumps({"name":"Mona","comm":10,"branch_id":br_id})).status==200,"staff created")
     nav(pg,"staff"); pg.click("[data-click=a19]"); pg.wait_for_timeout(250); ok(pg.query_selector("[data-click=a1]") is not None,"admin: staff modal")
     pg.click("[data-click=a38]"); pg.wait_for_timeout(150)
     nav(pg,"settings"); pg.click("button[data-click=edU]:not([data-a='[]'])"); pg.wait_for_timeout(250); ok(pg.query_selector("[data-click=a43]") is not None,"admin: edit-user modal (ed->H.edU)")
