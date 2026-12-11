@@ -1,0 +1,5 @@
+-- Moroccan bath gets its own category `bath`. Run ONCE after deploying the code and opening the site once. Backup first.
+-- Deletes nothing. Safe to run again. Does not need 0006. Prices/durations are the ones in 0006.
+INSERT OR IGNORE INTO stations(branch_id,code,name_ar,name_en,seats) SELECT id,'bath','الحمامات المغربية والتركية','Moroccan & Turkish Baths',1 FROM branches;
+UPDATE services SET cat='bath',station='bath' WHERE cat!='product' AND (station='bath' OR name_ar LIKE '%حمام%مغربي%' OR name_en LIKE '%Moroccan%Bath%');
+INSERT INTO services(cat,station,name_ar,name_en,price,mins,img,active,staff_need) SELECT column1,column2,column3,column4,column5,column6,column7,column8,column9 FROM (VALUES ('bath','bath','الحمام المغربي الملكي – 12 مرحلة','Royal Moroccan Bath – 12 Stages',1500,90,'/img/spa.jpg',1,1),('bath','bath','الحمام المغربي والتركي الفاخر','Moroccan & Turkish Bath',2000,120,'/img/spa.jpg',1,1),('bath','bath','الحمام المغربي 12 مرحلة مع سويت كامل','Moroccan Bath & Sweet Full Body',2000,150,'/img/spa.jpg',1,1)) WHERE NOT EXISTS(SELECT 1 FROM services WHERE cat='bath');
