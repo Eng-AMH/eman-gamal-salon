@@ -7,6 +7,7 @@ Owner steps, in order (details in README.md):
 6. Open /admin#setup, create the admin; then: npx wrangler secret delete SETUP_TOKEN
 7. Settings tab: policy, WhatsApp, socials, branch phone/map/hours/day off. Add real services. Check Stations.
 8. Schedule backups: ./scripts/backup.sh <db-name> (name from: npx wrangler d1 list)
+9. Salon already running (v5.14 data)? After step 5 open the site once, then run migrations/0006 (only if not done), 0007 and 0008 as described in README.md (0008 groups the menu into cards with stages).
 Optional: Cloudflare Access on /admin*, custom domain, Turnstile (TURNSTILE_SECRET secret + TURNSTILE_SITEKEY var).
 
 Notes

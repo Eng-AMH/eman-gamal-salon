@@ -270,6 +270,48 @@ for (let i = 0; i < 22; i++) last = await login("u" + i, "wrongwrong", "7.7.7.7"
 // receipts uniqueness enforced by DB
 let dup = false; try { await env.DB.prepare("insert into orders(branch_id,receipt_no,items,total) values(?,?,?,?)").bind(bid, 2, "[]", 0).run(); } catch { dup = true; } ok(dup, "unique receipt index enforced");
 
+// permissions: only admin cancels; cashier only accepts; prices admin only; counter ignores erased phones
+{
+  const pid = await mkB("PERM0001", tomorrow, bid, "pending");
+  await login("cash1", "longpassword1");
+  for (const s of ["cancelled", "no_show", "pending"]) { r = await api("PATCH", "/api/bookings", { id: pid, status: s }); ok(r.s === 403, "cashier cannot set " + s, r.s); }
+  r = await api("PATCH", "/api/bookings", { id: pid, status: "confirmed" }); ok(r.s === 200, "cashier accepts pending", r.s);
+  r = await api("POST", "/api/services", { id: svc.id, price: 1 }); ok(r.s === 403, "cashier cannot edit price", r.s);
+  r = await api("GET", "/api/mybooking?ref=PERM0001&p4=0000"); ok(r.s === 200 && r.j.can_cancel === false, "customer cannot cancel (flag)", JSON.stringify(r.j));
+  r = await api("POST", "/api/mybooking/cancel", { ref: "PERM0001", p4: "0000" }); ok(r.s === 403, "customer self-cancel refused", r.s);
+  await login("admin", "Passw0rd!!x");
+  r = await api("PATCH", "/api/bookings", { id: pid, status: "cancelled" }); ok(r.s === 200, "admin cancels", r.s);
+  await login("cash1", "longpassword1");
+  r = await api("PATCH", "/api/bookings", { id: pid, status: "confirmed" }); ok(r.s === 403, "cashier cannot reopen cancelled", r.s);
+  await login("admin", "Passw0rd!!x");
+  const n0 = (await api("GET", "/api/stats")).j.customers;
+  await env.DB.prepare("update bookings set phone='' where ref='PERM0001'").run();
+  await env.DB.prepare("insert into bookings(branch_id,date,time,name,phone,status) values(?,?,'11:00','x','','done')").bind(bid, today).run();
+  ok((await api("GET", "/api/stats")).j.customers === n0, "empty phone not counted");
+  await env.DB.exec(fs.readFileSync(new URL("../scripts/reset-test-customers.sql", import.meta.url), "utf8").split("\n").filter((l) => l && !l.startsWith("--")).join("\n"));
+  ok((await api("GET", "/api/stats")).j.customers === 0, "reset script -> 0 customers");
+}
+
+// 0007 on a database that never ran 0006: adds baths, keeps massage/waxing
+{
+  const before = (await env.DB.prepare("select count(*) n from services where cat in('spa','wax')").first()).n;
+  await env.DB.exec(fs.readFileSync(new URL("../migrations/0007_bath_category.sql", import.meta.url), "utf8").split("\n").filter((l) => l && !l.startsWith("--")).join("\n"));
+  ok((await env.DB.prepare("select count(*) n from services where cat='bath'").first()).n === 3, "0007 adds 3 baths");
+  ok((await env.DB.prepare("select count(*) n from services where cat in('spa','wax')").first()).n === before, "0007 keeps massage and waxing");
+}
+
+// backend bug fixes
+{
+  r = await api("GET", "/api/slots?branch=" + bid + "&service=" + cut.id + "&date=2026-13-01"); ok(r.s === 400, "impossible date -> 400 not 500", r.s);
+  await login("admin", "Passw0rd!!x");
+  r = await api("POST", "/api/settings", null); ok(r.s === 400, "null body -> 400 not 500", r.s);
+  const br = () => env.DB.prepare("select * from branches where id=?").bind(bid).first();
+  const b0 = await br(), base = { id: bid, name_ar: b0.name_ar, name_en: b0.name_en, off_day: b0.off_day };
+  r = await api("POST", "/api/branches", { ...base, open_min: null, close_min: "" }); const b1 = await br(); ok(r.s === 200 && b1.open_min === b0.open_min && b1.close_min === b0.close_min, "empty hours keep old values", JSON.stringify(b1));
+  for (const [n, o] of [["bad off_day", { off_day: 9 }], ["open after close", { open_min: 1300, close_min: 600 }], ["empty name", { name_ar: " " }]]) { r = await api("POST", "/api/branches", { ...base, ...o }); ok(r.s === 400, "branch " + n + " 400", r.s); }
+  const csv = await worker.fetch(new Request(O + "/api/export?type=customers", { headers: { cookie: "" } }), env); ok(csv.status === 401, "export needs login", csv.status);
+}
+
 // home page: og/twitter URLs must be absolute (crawlers do not run JS) and point to the logo card
 {
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");

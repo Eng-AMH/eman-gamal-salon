@@ -41,6 +41,13 @@ for (let run = 1; run <= 2; run++) {
   ok(sf.length === 9, `run ${run}: 9 staff, no duplicates`, sf.length);
   ok(sf.filter((x) => x.name_ar.includes("كفر")).length === 2, `run ${run}: 2 in Kafr Saad`);
 }
+const sql7 = fs.readFileSync(new URL("../migrations/0007_bath_category.sql", import.meta.url), "utf8");
+for (let run = 1; run <= 2; run++) {
+  await env.DB.exec(sql7);
+  ok((await all("select * from services where cat='bath' and active=1")).length === 3 && (await all("select * from services")).length === 15, `0007 run ${run}: 3 bath services, nothing duplicated`);
+}
+ok((await api("POST", "/api/services", { cat: "bath", station: "bath", name_ar: "حمام", name_en: "Bath test", price: 1, mins: 30, active: 0 })).s === 200, "admin can save a bath service");
+await env.DB.exec("delete from services where name_en='Bath test'");
 ok((await all("select 1 from services where active=0")).length === 0 && (await all("select count(*) n from services"))[0].n === 15, "ALL old services deleted, even the one with a booking");
 ok((await api("GET", "/api/bookings?limit=50")).j.some((x) => x.name === "Old Cust" && x.sa), "old booking still shows its service name");
 ok((await all("select count(*) n from services where name_ar like '%تنظيف البشرة الكلاسيكية%'"))[0].n === 1, "price list item exists once");

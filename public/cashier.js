@@ -1,9 +1,10 @@
 
 let C={},SV=[],BR=[],BK=[],STF=[],tab=1,me,BID=0,BKID=0;
 const curBr=()=>me.role=='admin'?BID:me.branch_id;
-const CI={nails:'hand',makeup:'palette',hair:'scissors',skin:'smile',wax:'wind',spa:'flower-2',product:'shopping-bag'};
+let CT=[];
+const ci=k=>{const c=CT.find(x=>x.key==k);return(c&&c.icon)||(SITE.categories||{})[k]||(k=='product'?'shopping-bag':'sparkles')};
 const src=s=>safeImg(s.img);
-async function load(){const[p,b,st]=await Promise.all([api('public'),api('bookings'),api('staff').catch(()=>[])]);SV=p.services;BR=p.branches;BK=b;STF=st;sfl()}
+async function load(){const[p,b,st]=await Promise.all([api('public'),api('bookings'),api('staff').catch(()=>[])]);SV=p.services;CT=p.categories||[];BR=p.branches;BK=b;STF=st;sfl()}
 const elig=()=>{const sts=[...new Set(cur().filter(s=>s.cat!='product').map(s=>s.station||s.cat))];return STF.filter(x=>x.branch_id==curBr()&&(!sts.length||(x.skills||'').split(',').some(c=>sts.includes(c))))};
 const sfl=()=>{const o=O(elig(),x=>`<option value=${+x.id}>${esc(x.name)}</option>`);[[sf,'staffPick'],[sf2,'staffMore'],[sf3,'staffMore']].forEach(([e,k])=>{const c=e.value;e.innerHTML=`<option value="">${t(k)}</option>`+o;e.value=c});sfs()};
 const sfs=()=>{if(!sf.value)sf2.value='';if(!sf2.value)sf3.value='';sf2.style.display=sf.value?'':'none';sf3.style.display=sf2.value?'':'none'};
@@ -14,9 +15,9 @@ const cur=()=>SV.filter(s=>C[s.id]),sum=()=>cur().reduce((a,s)=>a+s.price*C[s.id
 function render(){sfl();const b=BR.find(x=>x.id==(me.role=='admin'?BID:me.branch_id)),pend=BK.filter(x=>x.status=='pending').length;const lk=BKID&&BK.find(y=>y.id==BKID);if(BKID&&(!lk||!C[lk.service_id]))BKID=0;
 who.textContent=t(me.role=='admin'?'admin':'cashier')+' - '+me.name+(b&&me.role!='admin'?' ('+nm(b)+')':'');bz.innerHTML=I('receipt')+' '+t('zrep');bd.textContent=pend||'';bd.hidden=!pend;
 t1.className=tab==1?'on':'';t2.className=tab==2?'on':'';t1.innerHTML=I('layout-dashboard')+' '+t('services');t2.innerHTML=I('shopping-bag')+' '+t('product');
-g.innerHTML=O(SV.filter(s=>(s.cat=='product')==(tab==2)),s=>`<button type=button class=tl data-click=c13 data-a="${esc(JSON.stringify([s.id]))}"><div class=ph>${src(s)?`<img src="${esc(src(s))}" alt>`:I(CI[s.cat]||'sparkles','big')}</div><h5>${nm(s)}</h5></button>`);
+g.innerHTML=O(SV.filter(s=>(s.cat=='product')==(tab==2)&&!s.group),s=>`<button type=button class=tl data-click=c13 data-a="${esc(JSON.stringify([s.id]))}"><div class=ph>${src(s)?`<img src="${esc(src(s))}" alt>`:I(ci(s.cat),'big')}</div><h5>${nm(s)}</h5></button>`);
 ch.innerHTML=I('shopping-cart')+' '+t('cart');
-items.innerHTML=(BKID&&lk?`<div class=row><b class=sp>${t('forBk')}: ${esc(lk.name)}</b><button class=ib aria-label="${t('del')}" data-click=c20>${I('x')}</button></div>`:'')+(!cur().length?`<div class=em>${I('shopping-cart')}<span>${t('empty')}</span></div>`:O(cur(),s=>`<div class=row><div class=ph style="width:56px;height:56px;border-radius:10px;overflow:hidden">${src(s)?`<img src="${esc(src(s))}" alt>`:I(CI[s.cat])}</div><div class=sp><b>${nm(s)}</b><small>${s.cat=='product'?money(s.price):t('oneSession')}</small><span class=q><button aria-label="+" data-click=c14 data-a="${esc(JSON.stringify([s.id]))}">${I('plus')}</button>${C[s.id]}<button aria-label="-" data-click=c15 data-a="${esc(JSON.stringify([s.id]))}">${I('minus')}</button></span></div><button class=ib aria-label="${t('del')}" data-click=c16 data-a="${esc(JSON.stringify([s.id]))}">${I('x')}</button></div>`));
+items.innerHTML=(BKID&&lk?`<div class=row><b class=sp>${t('forBk')}: ${esc(lk.name)}</b><button class=ib aria-label="${t('del')}" data-click=c20>${I('x')}</button></div>`:'')+(!cur().length?`<div class=em>${I('shopping-cart')}<span>${t('empty')}</span></div>`:O(cur(),s=>`<div class=row><div class=ph style="width:56px;height:56px;border-radius:10px;overflow:hidden">${src(s)?`<img src="${esc(src(s))}" alt>`:I(ci(s.cat))}</div><div class=sp><b>${nm(s)}</b><small>${s.cat=='product'?money(s.price):t('oneSession')}</small><span class=q><button aria-label="+" data-click=c14 data-a="${esc(JSON.stringify([s.id]))}">${I('plus')}</button>${C[s.id]}<button aria-label="-" data-click=c15 data-a="${esc(JSON.stringify([s.id]))}">${I('minus')}</button></span></div><button class=ib aria-label="${t('del')}" data-click=c16 data-a="${esc(JSON.stringify([s.id]))}">${I('x')}</button></div>`));
 tt.textContent=money(sum()-dsc());dt.options[0].text=t('discEgp');dt.options[1].text=t('discPct');dv.placeholder=t('discL');sf.options[0].text=t('staffPick');sf2.options[0].text=sf3.options[0].text=t('staffMore');sfs();pm.options[0].text=t('cash');pm.options[1].text=t('card');
 bc.innerHTML=I('trash-2')+' '+t('clear');bp.innerHTML=I('printer')+' '+t('print');bpay.innerHTML=I('credit-card')+' '+t('pay')}
 const mkBook=()=>manualModal({branch:me.role=='admin'?BID:me.branch_id,services:SV,done:async()=>{await load();showBK()}});

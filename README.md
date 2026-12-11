@@ -30,6 +30,14 @@ Cloudflare dashboard > Workers & Pages > your worker > Settings > Domains & Rout
 ## Loading the price list and staff (v5.14, once)
 After deploying: open the site once, then run `migrations/0006_menu_and_staff_2026.sql` (D1 console in the Cloudflare dashboard, or `npx wrangler d1 execute eman-gamal-salon-db --remote --file migrations/0006_menu_and_staff_2026.sql`). It replaces the old services with the brochure menu, sets the sections and chairs, and adds the staff with what each one does. Then check Admin > Stations (chairs) and Admin > الخبيرات.
 
+## Look & content files (v5.15)
+- `public/theme.css`: colours, photos (`--img-hero`, `--img-about`...), sizes, spacing. The only file to touch to restyle.
+- `public/content.js`: texts (Arabic|English), logos, order/visibility of sections, features, reviews. Real reviews only.
+- Services, prices, stages and categories: Admin > Services (and its Categories panel). Photos of services: upload in the service form.
+
+## Grouping the menu into cards with stages (v5.15, once, optional)
+After deploying: open the site once, then run `migrations/0008_group_menu.sql` (same way as 0006: D1 console or `npx wrangler d1 execute eman-gamal-salon-db --remote --file migrations/0008_group_menu.sql`). Needs 0006 and 0007 done first. Back up before.
+
 ## Backup and restore
 - Export: `./scripts/backup.sh <database-name>` (find the name with `npx wrangler d1 list`). Windows: `scripts\backup.bat <name>`. Do it weekly at least. Service images are stored inside the database, so the file grows with the number of photos. Keep the file private: it has phone numbers and password hashes.
 - Restore into a NEW database: `npx wrangler d1 create salon-restore`, then `npx wrangler d1 execute salon-restore --remote --file backups/<file>.sql`, then point the `[[d1_databases]]` entry in `wrangler.toml` to it (`database_name`, `database_id`) and deploy.

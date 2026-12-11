@@ -12,11 +12,11 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 ## Public (no login)
 | Method | Path | Body / query | Success | Errors |
 |---|---|---|---|---|
-| GET | /public | – | `{branches[],services[] (active),settings:{wa,insta,fb,lead,maxdays,cancel_h}}` | – |
+| GET | /public | – | `{branches[],services[] (active; a card with active stages has `group:1` and `stages:[{id,name_ar,name_en,price,mins}]`, each stage also appears as its own row with `parent_id`),categories[] (active: key,name_ar,name_en,icon,sort),settings:{wa,insta,fb,lead,maxdays,cancel_h}}` | – |
 | GET | /slots | `?branch&service&date` | `[{t:"12:00",free:1\|0}]` | 400 |
 | POST | /book | `{branch_id,service_id,date,time,name,phone,consent:true,client_ref?,hp?}` | `{ok:1,ref}` (same `client_ref` → same `ref`) | 400 invalid/no consent/honeypot; 409 `full` (slot taken or number blocked); 429 (20/10min per IP, per-phone daily limit (setting `ph_max`, default 6) successful bookings/day per phone) |
 | GET | /mybooking | `?ref&p4` (last 4 phone digits) | `{ref,date,time,status,svc_ar,svc_en,branch_ar,branch_en,bphone,can_cancel,cancel_h}` | 404 on any mismatch; 429 |
-| POST | /mybooking/cancel | `{ref,p4}` | `{ok:1}` | 404; 409 outside cancellation window; 429 |
+| POST | /mybooking/cancel | `{ref,p4}` | – | **disabled: 403** (only admin cancels); 404 on wrong ref/p4. `GET /mybooking` always returns `can_cancel:false` |
 | GET | /img/:id | – | image bytes (jpeg/png/webp) | 404 |
 
 ## Session
@@ -29,7 +29,8 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 | POST | /me/password | `{old,new(>=10)}` | `{ok:1}` + cookie cleared (log in again) | 400 |
 | GET | /pending | – | `{pending,last}` (heartbeat for shifts) | 401 |
 
-## Bookings (admin; cashier = own branch only)
+**Categories (`cat`):** nails, makeup, hair, skin, wax, spa (massage), **bath (Moroccan bath, new)**, product. Added by `migrations/0007_bath_category.sql` (no data deleted).\n\n## Bookings (admin; cashier = own branch only)
+**Permissions:** cancel / no_show / reopen are admin only. A cashier may only send `status:"confirmed"` for a pending (or already confirmed) booking of its branch, anything else = 403. Service prices (`POST/DELETE /services`) are admin only.
 | Method | Path | Body / query | Success | Errors |
 |---|---|---|---|---|
 | GET | /bookings | `?status&from&to&q&before&limit(<=200)&branch(admin)` | `[booking+sa,se]` newest first | 401 |
@@ -51,10 +52,13 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 |---|---|---|---|
 | GET/POST | /settings | `{lead 0-1440,maxdays 1-365,cancel_h 0-168,auto 0\|1,retain 0-120,pend_h 0-168 (hours a pending booking holds its place, default 24, 0 = forever),ph_max 1-30 (bookings per phone per day, default 6),insta,fb (https only),wa}`; GET also returns `ws:{branchId:walkin_staff}` | 400 on out-of-range |
 | GET | /services | – | all rows |
-| POST | /services | `{id?,cat,station,name_ar,name_en,price 0..1e6,mins int 0..600,staff_need 1..3 (staff working on one session at once, default 1),img,active}` | `cat` ∈ nails\|makeup\|hair\|skin\|wax\|spa\|product. **New:** `station` must exist (ignored for product); `img` = `/img/<file>.jpg\|png\|webp` or an uploaded image id; 400 otherwise; 404 unknown `id` |
-| DELETE | /services?id | – | soft delete (`active=0`) |
+| POST | /services | `{id?,cat,station,name_ar,name_en,price 0..1e6,mins int 0..600,staff_need 1..3 (staff working on one session at once, default 1),img,active,stages?}` | `cat` = a key of `/categories` (400 if unknown). `station` must exist; if omitted the category's station is used (ignored for product); `img` = `/img/<file>.jpg\|png\|webp` or an uploaded image id; 400 otherwise; 404 unknown `id`. **Stages (v5.15):** `stages:[{id?,name_ar,name_en?,price 0..1e6,mins? int 0..600}]`, max 12, not for products. Omitted = stages untouched, `[]` = remove all, a stage without `id` is created, one with `id` is updated (must belong to this service, else 400), one left out is hidden. A stage cannot be edited directly (400). A service with active stages cannot be booked/sold itself (400 on `/slots`, `/book`, manual booking, `/orders`); its stages can. Response `{ok:1,id}` |
+| DELETE | /services?id | – | soft delete (`active=0`); the stages of a hidden card are hidden too |
+| GET | /categories | – | admin: all rows `{key,name_ar,name_en,icon,station,sort,active}` |
+| POST | /categories | admin `{key ^[a-z][a-z0-9_]{1,23}$,name_ar(<=60),name_en?,icon (one of hand,palette,scissors,smile,wind,flower-2,sparkles,armchair,gem,heart,star,award,store,layout-grid,shopping-bag),station (existing code; not needed for `product`),sort 0..1000,active}` | creates or updates by `key`; 400 invalid/unknown station |
+| DELETE | /categories?key | – | 400 for the 8 built-ins, 404 unknown, 409 while services use it |
 | GET/POST/DELETE | /stations | POST `{code?,name_ar,name_en,seats:{<branch_id>:n}}` | **New:** `code` ^[a-z0-9_]{1,30}$, names required (<=60), seats 0..50 per branch; DELETE `?code` → 409 if an active service uses it |
-| POST | /branches | `{id,name_ar,name_en,phone,address,open_min,close_min,off_day,map_url(https),walkin_staff 0..20 (staff kept free for walk-ins; only online booking respects it)}` | rename/edit only: adding → 403 `no_add` |
+| POST | /branches | `{id,name_ar,name_en,phone,address,open_min,close_min,off_day,map_url(https),walkin_staff 0..20 (staff kept free for walk-ins; only online booking respects it)}` | rename/edit only: adding → 403 `no_add`; names required (<=80), open_min/close_min 0..1440 with open < close, off_day 0..6; empty hours keep the old value; 400 otherwise |
 | DELETE | /branches | – | disabled: always 403 `no_delete` |
 | GET | /users | – | `{users[],shifts[]}` |
 | POST | /users | `{id?,username(^[\w.-]{3,40}$),name,password(>=10, required on create),role,branch_id,active}` | **New:** cashier needs an existing `branch_id`; admin gets `branch_id=null`; duplicate username → **409** (was 500); unknown `id` → 404; cannot deactivate/demote yourself (409); saving bumps `sv` = that user is logged out |

@@ -23,7 +23,7 @@ with sync_playwright() as p:
     ok("الحجز الإلكتروني متوقف" in pg.inner_text("body"),"admin: staff tab warns when a branch has no staff")
     pg.click("[data-click=a19]"); pg.wait_for_timeout(250)
     ok(pg.query_selector("#sfb") is not None,"admin: staff modal has a branch select")
-    pg.fill("#sfn","Mona"); pg.select_option("#sfb",str(b1)); pg.click("[data-click=a1]"); pg.wait_for_timeout(500)
+    pg.fill("#sfn","Mona"); pg.select_option("#sfb",str(b1)); pg.click("[data-click=skp][data-a='[\"gen\"]']"); pg.click("[data-click=a1]"); pg.wait_for_timeout(500)
     ok("Mona" in pg.inner_text("body") and "بدون فرع" not in pg.inner_text("body"),"admin: staff saved with branch")
     # settings: no delete-branch button, rename still there
     pg.click("[data-click=a3][data-a='[\"settings\"]']"); pg.wait_for_timeout(300)

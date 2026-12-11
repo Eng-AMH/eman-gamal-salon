@@ -60,6 +60,7 @@ const ST = [
   ["skin", "البشرة", "Skin", 2, 1],
   ["wax", "إزالة الشعر", "Waxing", 2, 1],
   ["spa", "المساج", "Massage", 2, 1],
+  ["bath", "الحمامات المغربية والتركية", "Moroccan & Turkish Baths", 1, 1],
 ];
 const SV = [
   ["skin", "عناية بالبشرة", "Skin Care", 400, 60, "skin"],
@@ -71,6 +72,18 @@ const SV = [
   ["spa", "مساج واسترخاء", "Massage & Relax", 500, 60, "spa"],
   ["wax", "إزالة الشعر", "Hair Removal", 200, 45, "wax"],
 ];
+// key, Arabic name, English name, icon (a symbol of /icons.svg), default station, sort
+const BUILTIN_CATS = [
+  ["nails", "الأظافر", "Nails", "hand", "nails", 10],
+  ["makeup", "المكياج", "Makeup", "palette", "makeup", 20],
+  ["hair", "العناية بالشعر", "Hair Care", "scissors", "hair", 30],
+  ["skin", "العناية بالبشرة", "Skin Care", "smile", "skin", 40],
+  ["wax", "إزالة الشعر", "Waxing", "wind", "wax", 50],
+  ["spa", "مساج", "Spa", "flower-2", "spa", 60],
+  ["bath", "الحمامات المغربية والتركية", "Moroccan & Turkish Baths", "sparkles", "bath", 70],
+  ["product", "المنتجات", "Products", "shopping-bag", null, 900],
+];
+const CAT_ICONS = ["hand", "palette", "scissors", "smile", "wind", "flower-2", "sparkles", "armchair", "gem", "heart", "star", "award", "store", "layout-grid", "shopping-bag"];
 const SCHEMA = [
   "create table cfg(k text primary key,v text)",
   "create table branches(id integer primary key autoincrement,name_ar text,name_en text)",
@@ -166,6 +179,16 @@ const boot = (env) =>
       "insert or ignore into order_staff(order_id,staff_id) select id,staff_id from orders where staff_id is not null",
       "alter table staff add column skills text",
       "update staff set skills=(select group_concat(code) from(select distinct code from stations where code!='bath')) where skills is null",
+      // v5.15: editable categories + services with stages (a stage = a child service row)
+      "create table if not exists categories(key text primary key,name_ar text,name_en text,icon text,station text,sort int default 0,active int default 1)",
+      "alter table services add column parent_id int",
+      "alter table services add column stage_ar text",
+      "alter table services add column stage_en text",
+      "create index if not exists ix_sv_parent on services(parent_id)",
+      ...BUILTIN_CATS.map(
+        ([k, a, e, i, st, so]) =>
+          `insert or ignore into categories(key,name_ar,name_en,icon,station,sort) values('${k}','${a}','${e}','${i}',${st ? "'" + st + "'" : "null"},${so})`,
+      ),
     ])
       try {
         await env.DB.prepare(s).run();
@@ -215,6 +238,7 @@ const cairo = (d = new Date()) => {
 const isDate = (s) =>
   typeof s == "string" &&
   /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+  !Number.isNaN(Date.parse(s + "T00:00:00Z")) &&
   new Date(s + "T00:00:00Z").toISOString().slice(0, 10) == s;
 const AR = "٠١٢٣٤٥٦٧٨٩",
   FA = "۰۱۲۳۴۵۶۷۸۹";
@@ -401,7 +425,7 @@ async function api(r, env, u, p) {
     q = (s, ...a) => env.DB.prepare(s).bind(...a);
   const all = async (s, ...a) => (await q(s, ...a).all()).results,
     one = (s, ...a) => q(s, ...a).first();
-  const B = m == "GET" ? {} : await r.json().catch(() => ({}));
+  const B = m == "GET" ? {} : (await r.json().catch(() => null)) || {};
   let me = null;
   const ck = Object.fromEntries(
     (r.headers.get("cookie") || "").split(/;\s*/).map((x) => {
@@ -552,7 +576,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       rsv,
     ).run();
   const nU = async () => (await one("select count(*) n from users")).n;
-  const sc = me && me.role == "admin" ? 0 : me && me.branch;
+  const sc = me && me.role == "admin" ? 0 : (me && me.branch) || -1;
   const cbr = async () => {
     if (me.role != "admin") {
       if (!me.branch) throw new Error("400");
@@ -563,12 +587,42 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       throw new Error("400");
     return b;
   };
+  // A stage is a child service row (parent_id). A service with active stages is a "group": it is only a menu header and cannot be booked or sold itself.
+  const SV_OK = "active=1 and cat!='product' and (parent_id is null or parent_id in (select id from services where active=1))";
+  const decSv = (rows, admin) => {
+    const live = new Set(rows.filter((x) => !x.parent_id && x.active == 1).map((x) => x.id)),
+      kids = new Map();
+    for (const x of rows)
+      if (x.parent_id && (admin || (live.has(x.parent_id) && x.active == 1))) {
+        if (!kids.has(x.parent_id)) kids.set(x.parent_id, []);
+        kids.get(x.parent_id).push(x);
+      }
+    return rows
+      .filter((x) => admin || !x.parent_id || live.has(x.parent_id))
+      .map((x) => {
+        if (x.parent_id) return x;
+        const ks = (kids.get(x.id) || []).filter((c) => c.active == 1);
+        if (!ks.length) return x;
+        return {
+          ...x,
+          group: 1,
+          stages: ks.map((c) => ({
+            id: c.id,
+            name_ar: c.stage_ar || c.name_ar,
+            name_en: c.stage_en || c.stage_ar || c.name_en || c.name_ar,
+            price: c.price,
+            mins: c.mins,
+          })),
+        };
+      });
+  };
   if (k == "GET /api/public") {
     const pls = await gp();
     return J(
       {
         branches: (await all("select * from branches")).map(({ walkin_staff, ...b }) => b),
-        services: await all("select * from services where active=1"),
+        services: decSv(await all("select * from services where active=1")),
+        categories: await all("select key,name_ar,name_en,icon,sort from categories where active=1 order by sort,key"),
         settings: {
           wa: pls.wa,
           insta: pls.insta,
@@ -755,9 +809,9 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     const pw = Math.floor(Date.now() / 864e5),
       pk = await one("select n from rl2 where k=? and w=?", "book:ph:" + ph, pw);
     if (pk && pk.n >= pl.ph_max) throw new Error("429");
-    const sv = await one("select * from services where id=? and active=1 and cat!='product'", sid),
+    const sv = await one(`select * from services where id=? and ${SV_OK}`, sid),
       br = await one("select * from branches where id=?", bid);
-    if (!sv || !br) throw new Error("400");
+    if (!sv || !br || (await one("select 1 x from services where parent_id=? and active=1", sv.id))) throw new Error("400");
     const code = sv.station || sv.cat,
       mins = sv.mins || 30,
       sm = mm(time),
@@ -780,7 +834,9 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       }
     }
     const ref = mkref();
-    const x = await insBook(
+    let x;
+    try {
+      x = await insBook(
       bid,
       sid,
       code,
@@ -797,7 +853,12 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       null,
       sv.staff_need || 1,
       +br.walkin_staff || 0,
-    );
+      );
+    } catch (e) {
+      const d = cr && (await one("select ref from bookings where client_ref=?", cr));
+      if (d) return J({ ok: 1, ref: d.ref });
+      throw e;
+    }
     if (x.meta.changes != 1) return J({ error: "full" }, 409);
     await rlw("book:ph:" + ph, 864e5, pl.ph_max).catch(() => {});
     return J({ ok: 1, ref });
@@ -808,9 +869,9 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       sid = +g.get("service"),
       date = g.get("date");
     if (!(bid > 0 && sid > 0 && isDate(date))) throw new Error("400");
-    const sv = await one("select * from services where id=? and active=1 and cat!='product'", sid),
+    const sv = await one(`select * from services where id=? and ${SV_OK}`, sid),
       br = await one("select * from branches where id=?", bid);
-    if (!sv || !br) throw new Error("400");
+    if (!sv || !br || (await one("select 1 x from services where parent_id=? and active=1", sv.id))) throw new Error("400");
     await expirePending(await gp());
     const code = sv.station || sv.cat,
       mins = sv.mins || 30,
@@ -952,12 +1013,18 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       !Number.isInteger(+B.id)
     )
       throw new Error("400");
+    // cashier may only accept (pending -> confirmed); cancel / no_show / reopen are admin only
+    if (me.role != "admin") {
+      if (B.status != "confirmed") throw new Error("403");
+      const cur = await one("select status from bookings where id=? and branch_id=?", +B.id, sc);
+      if (cur && !["pending", "confirmed"].includes(cur.status)) throw new Error("403");
+    }
     if (await one("select 1 x from bookings where id=? and (?=0 or branch_id=?)", +B.id, sc || 0, sc || 0)) {
       const paid = await one("select 1 x from orders where booking_id=? and status='paid'", +B.id);
       if ((B.status == "done") != !!paid) throw new Error("409");
     }
     const x = await q(
-      `update bookings set status=?1,status_by=?2,status_at=?3 where id=?4 and (?5=0 or branch_id=?5) and (status not in('cancelled','no_show') or ?1 in('cancelled','no_show') or ${CAP})`,
+      `update bookings set status=?1,status_by=?2,status_at=?3 where id=?4 and (?5=0 or (branch_id=?5 and status in('pending','confirmed'))) and (status not in('cancelled','no_show') or ?1 in('cancelled','no_show') or ${CAP})`,
       B.status,
       me.id,
       Date.now(),
@@ -985,7 +1052,8 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     const cr =
       typeof B.client_ref == "string" && /^[\w-]{8,64}$/.test(B.client_ref) ? B.client_ref : null;
     if (cr) {
-      const d = await one("select id from orders where client_ref=?", cr);
+      const d = await one("select id,branch_id from orders where client_ref=?", cr);
+      if (d && d.branch_id != br) throw new Error("409");
       if (d) return J({ ok: 1, ...(await rcp(d.id)) });
     }
     if (
@@ -1005,10 +1073,11 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     }
     const ids = [...qm.keys()],
       rows = await all(
-        `select id,price,name_ar,name_en,station,cat from services where active=1 and id in (${ids.map(() => "?").join()})`,
+        `select id,price,name_ar,name_en,station,cat from services where ${SV_OK.replace("cat!='product' and ", "")} and id in (${ids.map(() => "?").join()})`,
         ...ids,
       );
     if (rows.length != ids.length) throw new Error("400");
+    if (await one(`select 1 x from services where active=1 and parent_id in (${ids.map(() => "?").join()})`, ...ids)) throw new Error("400");
     let tot = 0;
     const it = rows.map((x) => {
       const n = qm.get(x.id);
@@ -1491,9 +1560,9 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       name.length <= 60
     ))
       throw new Error("400");
-    const sv = await one("select * from services where id=? and active=1 and cat!='product'", sid),
+    const sv = await one(`select * from services where id=? and ${SV_OK}`, sid),
       br = await one("select * from branches where id=?", br0);
-    if (!sv || !br) throw new Error("400");
+    if (!sv || !br || (await one("select 1 x from services where parent_id=? and active=1", sv.id))) throw new Error("400");
     const code = sv.station || sv.cat,
       mins = sv.mins || 30,
       sm = mm(time),
@@ -1541,24 +1610,8 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
           )
         : null;
     if (!b || !eq(String(b.phone || "").slice(-4), p4)) throw new Error("404");
-    const pl = await gp(),
-      cz = cairo(),
-      left =
-        Math.round((Date.parse(b.date + "T00:00:00Z") - Date.parse(cz.date + "T00:00:00Z")) / 6e4) +
-        b.start_min -
-        cz.min,
-      can = ["pending", "confirmed"].includes(b.status) && left >= pl.cancel_h * 60;
-    if (m == "POST") {
-      if (!can) throw new Error("409");
-      const x = await q(
-        "update bookings set status='cancelled',status_at=? where ref=? and status in('pending','confirmed')",
-        Date.now(),
-        ref,
-      ).run();
-      if (!x.meta.changes) throw new Error("409");
-      await aud("booking.selfcancel", "booking", ref, {});
-      return J({ ok: 1 });
-    }
+    if (m == "POST") throw new Error("403"); // cancelling is admin only (PATCH /api/bookings)
+    const pl = await gp();
     return J({
       ref: b.ref,
       date: b.date,
@@ -1569,13 +1622,77 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       branch_ar: b.bn_a,
       branch_en: b.bn_e,
       bphone: b.bphone,
-      can_cancel: can,
+      can_cancel: false,
       cancel_h: pl.cancel_h,
     });
   }
   if (k == "GET /api/services") {
     need("admin");
-    return J(await all("select * from services"));
+    return J(decSv(await all("select * from services"), true));
+  }
+  if (k == "GET /api/categories") {
+    need("admin");
+    return J(await all("select * from categories order by sort,key"));
+  }
+  if (k == "POST /api/categories") {
+    need("admin");
+    const key = String(B.key || "").trim(),
+      na = cleanName(B.name_ar),
+      ne = cleanName(B.name_en) || na,
+      icon = String(B.icon || "sparkles"),
+      so = B.sort == null || B.sort === "" ? 100 : +B.sort,
+      built = BUILTIN_CATS.find((x) => x[0] == key),
+      isP = key == "product";
+    let stn = isP ? null : String(B.station || (built && built[4]) || "");
+    if (
+      !(
+        /^[a-z][a-z0-9_]{1,23}$/.test(key) &&
+        na &&
+        na.length <= 60 &&
+        ne.length <= 60 &&
+        CAT_ICONS.includes(icon) &&
+        Number.isInteger(so) &&
+        so >= 0 &&
+        so <= 1000
+      )
+    )
+      throw new Error("400");
+    if (!isP && !(stn && (await one("select 1 x from stations where code=?", stn)))) throw new Error("400");
+    const ex = await one("select 1 x from categories where key=?", key);
+    if (ex)
+      await q(
+        "update categories set name_ar=?,name_en=?,icon=?,station=?,sort=?,active=? where key=?",
+        na,
+        ne,
+        icon,
+        stn,
+        so,
+        B.active == null || B.active ? 1 : 0,
+        key,
+      ).run();
+    else
+      await q(
+        "insert into categories(key,name_ar,name_en,icon,station,sort,active) values(?,?,?,?,?,?,?)",
+        key,
+        na,
+        ne,
+        icon,
+        stn,
+        so,
+        B.active == null || B.active ? 1 : 0,
+      ).run();
+    await aud("category.save", "category", key, { active: B.active == null || B.active ? 1 : 0 });
+    return J({ ok: 1 });
+  }
+  if (k == "DELETE /api/categories") {
+    need("admin");
+    const key = String(u.searchParams.get("key") || "");
+    if (!/^[a-z][a-z0-9_]{1,23}$/.test(key) || BUILTIN_CATS.some((x) => x[0] == key)) throw new Error("400");
+    if (!(await one("select 1 x from categories where key=?", key))) throw new Error("404");
+    if ((await one("select count(*) n from services where cat=?", key)).n) throw new Error("409");
+    await q("delete from categories where key=?", key).run();
+    await aud("category.delete", "category", key, {});
+    return J({ ok: 1 });
   }
   if (k == "POST /api/services") {
     need("admin");
@@ -1584,11 +1701,12 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       pr = +B.price,
       mi = +B.mins,
       id = B.id ? +B.id : 0,
-      stn = B.cat == "product" ? null : B.station ? String(B.station) : null,
+      cr = typeof B.cat == "string" ? await one("select * from categories where key=?", B.cat) : null,
+      stn = B.cat == "product" ? null : B.station ? String(B.station) : cr && cr.station ? cr.station : null,
       im = B.img == null || B.img === "" ? null : String(B.img);
     if (
       !(
-        ["nails", "makeup", "hair", "skin", "wax", "spa", "product"].includes(B.cat) &&
+        cr &&
         pr >= 0 &&
         pr <= 1e6 &&
         Number.isFinite(pr) &&
@@ -1619,7 +1737,35 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       )
     )
       throw new Error("400");
-    if (id && !(await one("select 1 x from services where id=?", id))) throw new Error("404");
+    const exs = id ? await one("select parent_id from services where id=?", id) : null;
+    if (id && !exs) throw new Error("404");
+    if (exs && exs.parent_id) throw new Error("400"); // a stage is edited through its parent service
+    // stages: [{id?,name_ar,name_en?,price,mins?}] (max 12). Not allowed on products.
+    let stg = null;
+    if (B.stages !== undefined) {
+      if (!Array.isArray(B.stages) || B.stages.length > 12 || (B.cat == "product" && B.stages.length)) throw new Error("400");
+      const seen = new Set();
+      stg = B.stages.map((x) => {
+        const sa = cleanName(x && x.name_ar),
+          se = cleanName(x && x.name_en),
+          sp = +(x && x.price),
+          sm = x && x.mins != null && x.mins !== "" ? +x.mins : null,
+          sid = x && x.id ? +x.id : 0;
+        if (
+          !(sa && sa.length <= 80 && se.length <= 80 && Number.isFinite(sp) && sp >= 0 && sp <= 1e6) ||
+          (sm != null && !(Number.isInteger(sm) && sm >= 0 && sm <= 600)) ||
+          (sid && !(Number.isInteger(sid) && sid > 0 && !seen.has(sid)))
+        )
+          throw new Error("400");
+        if (sid) seen.add(sid);
+        return { sid, sa, se, sp, sm };
+      });
+      if (stg.length && id) {
+        // every submitted stage id must belong to this service
+        const own = new Set((await all("select id from services where parent_id=?", id)).map((x) => x.id));
+        if (stg.some((x) => x.sid && !own.has(x.sid))) throw new Error("400");
+      }
+    }
     const v = [B.cat, stn, na, ne, pr, mi, im, B.active ? 1 : 0],
       tfv = B.cat == "product" ? null : tf,
       ttv = B.cat == "product" ? null : tt,
@@ -1627,8 +1773,8 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         B.cat == "product" && B.stock !== "" && B.stock != null
           ? Math.max(0, Math.min(1e6, Math.floor(+B.stock) || 0))
           : null;
-    id
-      ? await q(
+    const pid = id
+      ? (await q(
           "update services set cat=?,station=?,name_ar=?,name_en=?,price=?,mins=?,img=?,active=?,stock=?,t_from=?,t_to=?,staff_need=? where id=?",
           ...v,
           stock,
@@ -1636,17 +1782,78 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
           ttv,
           B.cat == "product" ? 1 : sneed,
           id,
-        ).run()
-      : await q(
-          "insert into services(cat,station,name_ar,name_en,price,mins,img,active,stock,t_from,t_to,staff_need) values(?,?,?,?,?,?,?,?,?,?,?,?)",
-          ...v,
-          stock,
+        ).run(),
+        id)
+      : (
+          await q(
+            "insert into services(cat,station,name_ar,name_en,price,mins,img,active,stock,t_from,t_to,staff_need) values(?,?,?,?,?,?,?,?,?,?,?,?)",
+            ...v,
+            stock,
+            tfv,
+            ttv,
+            B.cat == "product" ? 1 : sneed,
+          ).run()
+        ).meta.last_row_id;
+    // stages = child service rows. They copy category/station/image/hours/staff from the parent; name = "parent — stage".
+    const kids = await all("select id from services where parent_id=?", pid),
+      ksync = (sa, se, sp, sm) => [
+        B.cat,
+        stn,
+        (na + " — " + sa).slice(0, 170),
+        ((ne || na) + " — " + (se || sa)).slice(0, 170),
+        sa,
+        se || null,
+        sp,
+        sm == null ? mi : sm,
+        im,
+        tfv,
+        ttv,
+        sneed,
+      ];
+    if (stg) {
+      const keep = new Set();
+      for (const x of stg) {
+        const a = ksync(x.sa, x.se, x.sp, x.sm);
+        if (x.sid) {
+          keep.add(x.sid);
+          await q(
+            "update services set cat=?,station=?,name_ar=?,name_en=?,stage_ar=?,stage_en=?,price=?,mins=?,img=?,t_from=?,t_to=?,staff_need=?,active=1 where id=? and parent_id=?",
+            ...a,
+            x.sid,
+            pid,
+          ).run();
+        } else
+          keep.add(
+            (
+              await q(
+                "insert into services(cat,station,name_ar,name_en,stage_ar,stage_en,price,mins,img,t_from,t_to,staff_need,active,parent_id) values(?,?,?,?,?,?,?,?,?,?,?,?,1,?)",
+                ...a,
+                pid,
+              ).run()
+            ).meta.last_row_id,
+          );
+      }
+      for (const kd of kids) if (!keep.has(kd.id)) await q("update services set active=0 where id=?", kd.id).run();
+    } else if (kids.length) {
+      // parent edited without touching its stages: keep the copied fields and names in step
+      for (const kd of kids) {
+        const c = await one("select stage_ar,stage_en,price,mins from services where id=?", kd.id);
+        await q(
+          "update services set cat=?,station=?,name_ar=?,name_en=?,img=?,t_from=?,t_to=?,staff_need=? where id=?",
+          B.cat,
+          stn,
+          (na + " — " + c.stage_ar).slice(0, 170),
+          ((ne || na) + " — " + (c.stage_en || c.stage_ar)).slice(0, 170),
+          im,
           tfv,
           ttv,
-          B.cat == "product" ? 1 : sneed,
+          sneed,
+          kd.id,
         ).run();
-    await aud("service.save", "service", id || "new", { price: pr, active: B.active ? 1 : 0 });
-    return J({ ok: 1 });
+      }
+    }
+    await aud("service.save", "service", id || "new", { price: pr, active: B.active ? 1 : 0, stages: stg ? stg.length : undefined });
+    return J({ ok: 1, id: pid });
   }
   if (k == "DELETE /api/services") {
     need("admin");
@@ -1659,12 +1866,21 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       throw new Error("400");
     const wsv = B.walkin_staff == null || B.walkin_staff === "" ? null : +B.walkin_staff;
     if (wsv != null && !(Number.isInteger(wsv) && wsv >= 0 && wsv <= 20)) throw new Error("400");
-    const v = [B.name_ar, B.name_en, B.phone || "", B.address || ""];
-    const hv = [
-      Number.isInteger(+B.open_min) ? +B.open_min : null,
-      Number.isInteger(+B.close_min) ? +B.close_min : null,
-      B.off_day == null || B.off_day === "" ? null : +B.off_day,
-    ];
+    const num = (v, min, max) => {
+      if (v == null || v === "") return null;
+      const n = +v;
+      if (!Number.isInteger(n) || n < min || n > max) throw new Error("400");
+      return n;
+    };
+    const bar = cleanName(B.name_ar),
+      ben = cleanName(B.name_en);
+    if (!bar || !ben || bar.length > 80 || ben.length > 80) throw new Error("400");
+    const v = [bar, ben, B.phone || "", B.address || ""];
+    const hv = [num(B.open_min, 0, 1440), num(B.close_min, 0, 1440), num(B.off_day, 0, 6)];
+    if (B.id) {
+      const cur = await one("select open_min,close_min from branches where id=?", B.id);
+      if (cur && (hv[0] ?? cur.open_min ?? 600) >= (hv[1] ?? cur.close_min ?? 1320)) throw new Error("400");
+    }
     if (B.id) {
       await q(
         "update branches set name_ar=?,name_en=?,phone=?,address=?,open_min=coalesce(?,open_min),close_min=coalesce(?,close_min),off_day=?,map_url=coalesce(?,map_url),walkin_staff=coalesce(?,walkin_staff) where id=?",
@@ -1757,7 +1973,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
   if (k == "GET /api/stats") {
     need("admin");
     return J({
-      customers: (await one("select count(distinct phone) n from bookings")).n,
+      customers: (await one("select count(distinct phone) n from bookings where phone!=''")).n,
       month: (
         await one(
           "select count(*) n from bookings where date>=? and date<=? and status!='cancelled'",
@@ -1897,7 +2113,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     } else if (ty == "customers") {
       h = ["phone", "name", "bookings", "last_date"];
       rows = await all(
-        "select phone,max(name) name,count(*) bookings,max(date) last_date from bookings group by phone order by last_date desc limit 20000",
+        "select phone,max(name) name,count(*) bookings,max(date) last_date from bookings where phone!='' group by phone order by last_date desc limit 20000",
       );
     } else throw new Error("400");
     const cell = (v) => {

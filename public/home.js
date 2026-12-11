@@ -1,23 +1,34 @@
 
 let P={branches:[],services:[]},cat='',W={},S=1,Q='';
 const toggleSearch=()=>{sb.hidden=!sb.hidden;if(!sb.hidden)q.focus();else{Q='';q.value='';render()}};
-const CI={nails:'hand',makeup:'palette',hair:'scissors',skin:'smile',wax:'wind',spa:'flower-2'};
-const FT=[['award','f1','f1d'],['gem','f2','f2d'],['heart','f3','f3d']];
-/* Replace these sample reviews with real ones from your clients */
-const RV=[]; /* reviews: add REAL customer reviews only, shape {n,s,a,e} */
+const CI=SITE.categories;
+const FT=SITE.features;
+const RV=SITE.reviews; /* real reviews only: edit in content.js */
+/* categories come from the API (editable in /admin); content.js icons are only the fallback */
+const catList=()=>((P.categories&&P.categories.length)?P.categories:Object.keys(CI).map(k=>({key:k}))).filter(c=>c.key!='product');
+const ci=k=>{const c=(P.categories||[]).find(x=>x.key==k);return(c&&c.icon)||CI[k]||'sparkles'};
+const cn=c=>(c.name_ar||c.name_en)?(L=='ar'?c.name_ar||c.name_en:c.name_en||c.name_ar):t(c.key);
+const isTop=s=>s.cat!='product'&&!s.parent_id;
+const bookable=s=>s.cat!='product'&&!s.group;
+const hit=(s,q)=>nm(s).toLowerCase().includes(q)||(s.stages||[]).some(x=>nm(x).toLowerCase().includes(q));
+const card=s=>{const st=s.stages||[],ph=src(s)?`<img loading=lazy alt="${nm(s)}" src="${esc(src(s))}">`:I(ci(s.cat),'big');
+if(!st.length)return `<article class=sc><div class=ph>${ph}</div><div class=bd><h4>${nm(s)}</h4><div class=mt><span>${I('clock')} ${s.mins} ${t('min')}</span><span>${I('tag')} <b>${money(s.price)}</b></span></div><button class="btn sm" data-click=i8 data-a="${esc(JSON.stringify([s.id]))}">${t('bookNow')}</button></div></article>`;
+const mn=Math.min(...st.map(x=>x.price));
+return `<article class=sc><div class=ph>${ph}</div><div class=bd><h4>${nm(s)}</h4><div class=mt><span>${I('tag')} <small class=from>${t('startsFrom')}</small> <b>${money(mn)}</b></span></div><button class="btn sm" data-click=i8 data-a="${esc(JSON.stringify([st[0].id]))}">${t('chooseStage')}</button><details class=stg><summary>${t('stages')} (${st.length})</summary><ul>${O(st,x=>`<li><span><b>${nm(x)}</b><small>${x.mins?x.mins+' '+t('min')+' · ':''}${money(x.price)}</small></span><button class="btn sm" data-click=i8 data-a="${esc(JSON.stringify([x.id]))}">${t('bookNow')}</button></li>`)}</ul></details></div></article>`};
 const src=s=>safeImg(s.img);
 const show=v=>{document.querySelector('header.nav').classList.remove('open');hv.hidden=v!='h';bv.hidden=v!='b';if(v=='b')scrollTo(0,0)};
-function render(){q.placeholder=t('searchPh');document.querySelectorAll('.lb2').forEach(e=>e.textContent=L=='ar'?'EN':'عربي');cats.innerHTML=O(['all',...Object.keys(CI)],c=>`<button aria-pressed="${c==(cat||'all')}" class="${c==(cat||'all')?'on':''}" data-click=i7 data-a="${esc(JSON.stringify([c=='all'?'':c]))}">${I(CI[c]||'layout-grid')}<span>${t(c)}</span></button>`);
-g.innerHTML=O(P.services.filter(s=>s.cat!='product'&&(!cat||s.cat==cat)&&(!Q||nm(s).toLowerCase().includes(Q.trim().toLowerCase()))),s=>`<article class=sc><div class=ph>${src(s)?`<img loading=lazy alt="${nm(s)}" src="${esc(src(s))}">`:I(CI[s.cat]||'sparkles','big')}</div><div class=bd><h4>${nm(s)}</h4><div class=mt><span>${I('clock')} ${s.mins} ${t('min')}</span><span>${I('tag')} <b>${money(s.price)}</b></span></div><button class="btn sm" data-click=i8 data-a="${esc(JSON.stringify([s.id]))}">${t('bookNow')}</button></div></article>`);
+function render(){q.placeholder=t('searchPh');document.querySelectorAll('.lb2').forEach(e=>e.textContent=L=='ar'?'EN':'عربي');const used=new Set(P.services.filter(isTop).map(s=>s.cat)),cl=catList().filter(c=>used.has(c.key));if(cat&&!used.has(cat))cat='';
+cats.innerHTML=O([{key:'all'},...cl],c=>`<button aria-pressed="${c.key==(cat||'all')}" class="${c.key==(cat||'all')?'on':''}" data-click=i7 data-a="${esc(JSON.stringify([c.key=='all'?'':c.key]))}">${I(c.key=='all'?'layout-grid':ci(c.key))}<span>${c.key=='all'?t('all'):esc(cn(c))}</span></button>`);
+g.innerHTML=O(P.services.filter(s=>isTop(s)&&(!cat||s.cat==cat)&&(!Q||hit(s,Q.trim().toLowerCase()))),card);
 ft.innerHTML=O(FT,([i,a,b])=>`<div>${I(i)}<b>${t(a)}</b><small>${t(b)}</small></div>`);
 if(!RV.length){document.getElementById('reviews')&&document.getElementById('reviews').remove();document.querySelectorAll('a[href="#reviews"]').forEach(e=>e.remove())}else rv.innerHTML=O(RV,r=>`<div class=rc><span class=q>${I('quote','big')}</span><p>${L=='ar'?r.a:r.e}</p><div class=stars>${I('star').repeat(5)}</div><div><b>${r.n}</b><small>${r.s}</small></div></div>`);
 cg.innerHTML=O(P.branches,b=>`<div class=cc><h4>${nm(b)}</h4>${b.address?`<p>${I('map-pin')} ${esc(b.address)}</p>`:''}${b.phone?`<p>${I('phone')} <span dir=ltr>${esc(b.phone)}</span></p>`:''}<p>${I('clock')} ${t('hoursV')}</p>${b.map_url?`<p>${I('map-pin')} <a href="${esc(b.map_url)}" target=_blank rel=noopener>${t('mapLink')}</a></p>`:''}<div class=row2><button class="btn sm" data-click=i9 data-a="${esc(JSON.stringify([b.id]))}">${t('bookBranch')}</button>${b.phone?`<a class="btn sm o" href="https://wa.me/${esc(b.phone.replace(/\D/g,'').replace(/^0/,'20'))}" target=_blank rel=noopener>${I('message-circle')} ${t('whatsapp')}</a><a class="btn sm o" href="tel:${esc(b.phone)}">${I('phone')} ${t('call')}</a>`:''}</div></div>`);
 const ST=P.settings||{},sl=[[ST.insta,'Instagram'],[ST.fb,'Facebook'],[ST.wa?'https://wa.me/'+ST.wa:'','WhatsApp']].filter(x=>x[0]);soc.innerHTML=sl.length?`<h4>${t('social')}</h4><div class=row2>`+O(sl,([u,n])=>`<a class="btn sm o" href="${esc(u)}" target=_blank rel=noopener>${n}</a>`)+'</div>':'';
 if(!bv.hidden)wiz()}
-function book(id){W={service:id||(P.services.find(s=>s.cat!='product')||{}).id,branch:(P.branches[0]||{}).id,date:'',time:'',name:'',phone:'',cref:crypto.randomUUID(),busy:0};S=1;show('b');wiz()}
+function book(id){W={service:id||(P.services.find(bookable)||{}).id,branch:(P.branches[0]||{}).id,date:'',time:'',name:'',phone:'',cref:crypto.randomUUID(),busy:0};S=1;show('b');wiz()}
 const br0=()=>P.branches.find(x=>x.id==W.branch)||{};
 function wiz(){const st=['stService','stDate','stTime','stInfo','stConfirm'];
-const sl=P.services.filter(s=>s.cat!='product'),sv=sl.find(x=>x.id==W.service)||{},br=P.branches.find(x=>x.id==W.branch)||{};
+const sl=P.services.filter(bookable),sv=sl.find(x=>x.id==W.service)||{},br=P.branches.find(x=>x.id==W.branch)||{};
 const svSel=`<label for=ws>${t('reqService')}</label><select id=ws data-change=i10>${O(sl,s=>`<option value=${s.id} ${s.id==W.service?'selected':''}>${nm(s)}</option>`)}</select>`;
 const body=[
 ()=>`<label for=wb>${t('branch')}</label><select id=wb data-change=i11>${O(P.branches,b=>`<option value=${b.id} ${b.id==W.branch?'selected':''}>${nm(b)}</option>`)}</select>${svSel}`,
@@ -60,3 +71,15 @@ H.i15=function(event,A){W.phone=this.value};/* oninput */
 H.i16=function(event,A){W.consent=this.checked};/* onchange */
 H.i17=function(event,A){go(-1)};/* onclick */
 H.i18=function(event,A){go(1)};/* onclick */
+
+/* ---- content.js: logo images + order/visibility of the sections ---- */
+(function(){
+document.querySelectorAll('img[data-img]').forEach(i=>{const u=SITE.images[i.dataset.img];if(u)i.src=u});
+const hv=document.getElementById('hv'),end=hv&&hv.querySelector('.skip'),lk=document.querySelector('header.nav .lk'),l2=lk&&lk.querySelector('.lk2');
+let k=0;
+SITE.sections.forEach(x=>{const el=document.getElementById(x.id),a=lk&&lk.querySelector('a[href="#'+x.id+'"]');
+ if(!el)return;
+ if(!x.show){el.remove();a&&a.remove();return}
+ hv.insertBefore(el,end);if(a&&l2)lk.insertBefore(a,l2);
+ el.classList.toggle('alt',k++%2==1)});
+})();

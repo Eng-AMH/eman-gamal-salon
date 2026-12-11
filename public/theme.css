@@ -1,0 +1,61 @@
+/* ==========================================================
+   theme.css — كل ما يخص الشكل يتعدّل من هنا فقط (ألوان، خطوط، مسافات، أحجام)
+   لا تحتاجي لفتح app.css لتغيير الهوية البصرية.
+   ========================================================== */
+:root{
+/* ---- الألوان الأساسية ---- */
+
+--e0:#1d0807;--e1:#2d0d0a;--e2:#431510;--rose:#8c2f18;--cream:#F8E7CE;
+--gold:#DBA24F;--gold2:#F1CB8B;--gd:#8F4F1F;--terra:#C0622F;--terra2:#E08A4F;--burg:#5E1410;--amber:#F4B24C;
+--iv:#FAF6EF;--sd:#EFE6DA;--ink:#261915;--mut:#6F5D52;--line:#E2D5C4;
+--ok:#2F7D55;--err:#B23A32;
+--on-dk:#EFE3D3;--on-dk2:#C9B8A4;--on-dk3:#A8957F;--hair:#ffffff1a;
+--fd:'Italiana','IBM Plex Sans Arabic',serif;
+--fb:'IBM Plex Sans Arabic',system-ui,sans-serif;
+--fr:'Khallab','IBM Plex Sans Arabic',serif;
+--r:4px;--rb:2px;
+--ease:cubic-bezier(.2,.7,.2,1);
+
+/* ---- ألوان الأقسام والكروت (كانت مكتوبة مباشرة داخل app.css) ---- */
+--nav-bg:#120807;          /* خلفية الشريط العلوي */
+--band-alt:#260e0a;        /* خلفية الأقسام الزوجية */
+--hero-bg:#3a140e;         /* لون الهيرو قبل تحميل الصورة */
+--hero-ink:#FBEEDB;        /* لون عنوان الهيرو */
+--hero-ink2:#EBD9C0;       /* لون نص الهيرو الفرعي */
+--card-bg:var(--cream);    /* خلفية كارت الخدمة */
+--card-ink:#2B130C;        /* نص كارت الخدمة */
+--on-gold:#2A0F0A;         /* لون النص فوق الأزرار الذهبية */
+--focus:#F1CB8B;           /* حلقة التركيز بالكيبورد */
+
+/* ---- الصور ---- */
+/* غيّري اسم الملف فقط (ضعي الصورة الجديدة في public/img/) */
+--img-hero:url(/img/hero-front.webp);        /* هيرو ديسكتوب */
+--img-hero-m:url(/img/hero-front.webp); /* هيرو موبايل */
+--img-about:url(/img/about-front.webp);         /* صورة من نحن + خلفية الحجز */
+--img-cat:url(/img/cbanner.webp);           /* بانر الفئات في الكاشير */
+--img-contact:url(/img/facade-sm.webp);     /* خلفية تواصل معنا (موبايل) */
+--img-contact-lg:url(/img/facade.webp);     /* خلفية تواصل معنا (ديسكتوب) */
+--img-logo:url(/img/logo2.webp);            /* لوجو شاشة البداية */
+--hero-pos:left 22%;                        /* نقطة تركيز صورة الهيرو */
+
+/* ---- أماكن العناصر ---- */
+--hero-tx-x:max(7%,24px);   /* بُعد نص الهيرو عن الحافة (زوّديه لتحريكه) */
+--about-img-order:0;        /* 0 = الصورة قبل النص، 1 = بعده */
+
+/* ---- المقاسات والمسافات ---- */
+--wrap-max:1140px;         /* أقصى عرض للمحتوى */
+--band-y:92px;             /* المسافة العمودية بين الأقسام (ديسكتوب) */
+--band-x:20px;
+--hero-min:clamp(330px,26vw,400px);
+--hero-min-m:440px;        /* ارتفاع الهيرو على الموبايل */
+--card-r:22px;             /* استدارة كروت الخدمات */
+--card-img-h:176px;        /* ارتفاع صورة الكارت (ديسكتوب) */
+--card-img-h-m:150px;      /* ارتفاع صورة الكارت (موبايل) */
+--grid-min:235px;          /* أصغر عرض للكارت في الشبكة */
+--grid-gap:22px;
+--grid-gap-m:14px;
+--nav-px:2.4rem;
+}
+
+/* حلقة تركيز واضحة لمستخدمي الكيبورد */
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:var(--rb)}
