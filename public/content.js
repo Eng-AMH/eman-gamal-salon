@@ -30,6 +30,7 @@ phone:الهاتف|Phone
 booked:تم استلام حجزك، هنأكد معاكي قريب|Booking received. We will confirm soon.
 bad2:من فضلك أكملي كل الحقول|Please fill every field
 login:دخول|Sign in
+cashLogin:دخول الكاشير|Cashier sign in
 setup:إنشاء حساب المدير الأول|Create first admin
 user:اسم المستخدم|Username
 pass:كلمة السر|Password
