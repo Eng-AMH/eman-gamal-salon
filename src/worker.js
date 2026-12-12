@@ -2079,6 +2079,20 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     await aud("user.save", "user", id || "new", { username: un, role, active: B.active ? 1 : 0 });
     return J({ ok: 1 });
   }
+  if (k == "DELETE /api/users") {
+    need("admin");
+    const id = +u.searchParams.get("id");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("400");
+    const t0 = await one("select id,username,role from users where id=?", id);
+    if (!t0) throw new Error("404");
+    // never delete yourself, and never someone who already has sales (use "inactive" for those so receipts keep the cashier name)
+    if (id == me.id) throw new Error("409");
+    if ((await one("select count(*) n from orders where user_id=?", id)).n > 0) throw new Error("409");
+    await q("delete from shifts where user_id=?", id).run();
+    await q("delete from users where id=?", id).run();
+    await aud("user.del", "user", id, { username: t0.username, role: t0.role });
+    return J({ ok: 1 });
+  }
   if (k == "GET /api/stats") {
     need("admin");
     return J({
