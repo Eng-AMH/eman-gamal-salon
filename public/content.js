@@ -383,5 +383,71 @@ whyNone:مفيش مواعيد متاحة للخدمة دي في اليوم ده.
 whyFull:كل مواعيد اليوم ده ممتلئة. جرّبي يوم تاني.|All times on this day are full. Please try another day.
 whyErr:حصلت مشكلة في تحميل المواعيد. جرّبي تاني.|We could not load the times. Please try again.
 autoCx:الحجز ده اتلغى لأنه ما اتأكدش قبل الميعاد. لو لسه حابة تحجزي، احجزي ميعاد جديد أو كلمي الفرع:|This booking was cancelled because it was not confirmed before the appointment. Please book again or call the branch:
-cancelCall:لإلغاء الحجز أو تعديله تواصلي مع الفرع:|To cancel or change this booking please contact the branch:`
+cancelCall:لإلغاء الحجز أو تعديله تواصلي مع الفرع:|To cancel or change this booking please contact the branch:
+stp1:الخدمة|Service
+stp2:الموعد|Date & time
+stp3:بياناتك|Your details
+stp4:المراجعة|Review
+wzStep:الخطوة {n} من {m}|Step {n} of {m}
+ttl1:اختاري الخدمة والفرع|Choose your service and branch
+sub1:تقدري تضيفي أكتر من خدمة، وهتتنفذ ورا بعض في نفس اليوم.|Add as many services as you like; they are done back to back on the same day.
+ttl2:اختاري اليوم والوقت|Pick a day and a time
+sub2:المواعيد المتاحة بتظهر بعد ما تختاري اليوم.|Available times appear once you pick a day.
+ttl3:بياناتك|Your details
+sub3:هنتواصل معاكي على الرقم ده عشان نأكد الحجز.|We will contact you on this number to confirm.
+ttl4:راجعي حجزك|Review your booking
+sub4:اتأكدي من التفاصيل قبل ما تبعتي الطلب.|Check the details before you send the request.
+today:النهارده|Today
+tomorrow:بكرة|Tomorrow
+otherDate:تاريخ تاني|Another date
+selSvcs:الخدمات المختارة|Selected services
+noSvcYet:لسه ما اخترتيش خدمة. اختاري من القايمة تحت.|No service yet. Pick one from the list below.
+pickSvc:اختاري خدمة|Choose a service
+open_now:مفتوح الآن|Open now
+closed_now:مقفول دلوقتي|Closed now
+openUntil:مفتوح حتى {t}|Open until {t}
+opensAt:بيفتح {t}|Opens at {t}
+closedToday:إجازة النهارده|Closed today
+heroOpen:مفتوح الآن في {b} حتى {t}|Open now at {b} until {t}
+heroClosed:مقفول دلوقتي، بنفتح {t}|Closed now, opening {t}
+heroBrowse:تصفّحي الخدمات|Browse services
+svSub:اختاري الخدمة وشوفي السعر والمدة، وبعدها احجزي في أقرب فرع.|See the price and duration, then book at the nearest branch.
+secAbout:عن الصالون|About us
+secContact:فروعنا|Our branches
+morning:صباحاً|Morning
+afternoon:بعد الظهر|Afternoon
+evening:مساءً|Evening
+edit:تعديل|Edit
+yourBooking:حجزك|Your booking
+dur:المدة|Duration
+when:الموعد|When
+confirmNote:الحجز بيتأكد من الصالون. هنتواصل معاكي على واتساب أو بالتليفون، ومش مؤكد قبل كده.|The salon confirms every booking. We will contact you on WhatsApp or by phone; it is not confirmed before that.
+okTitle:وصلنا طلب حجزك|We received your booking request
+okSub:لسه ما اتأكدش. هنتواصل معاكي لتأكيده، أو تأكديه بنفسك على واتساب.|It is not confirmed yet. We will contact you, or you can confirm it yourself on WhatsApp.
+copyRef:نسخ|Copy
+copied:اتنسخ|Copied
+addCal:إضافة للتقويم|Add to calendar
+fName:اسمك|Your name
+fPhone:رقم الموبايل|Mobile number
+phoneHint:11 رقم زي 01012345678|11 digits, like 01012345678
+noRes:مفيش خدمات بالاسم ده.|No services match your search.
+clrSearch:مسح البحث|Clear search
+tlSent:وصل الطلب|Received
+tlConf:اتأكد|Confirmed
+tlDone:تمّت|Done
+tlCx:اتلغى|Cancelled
+bkLead:اكتبي رقم الحجز وآخر 4 أرقام من رقم موبايلك.|Enter your reference and the last 4 digits of your mobile number.
+findItem:دوّري على خدمة أو منتج|Search services or products
+payMethod:طريقة الدفع|Payment method
+viewCart:عرض الطلب|View order
+itemsN:{n} عناصر|{n} items
+allCats:الكل|All
+bkEmpty:مفيش حجوزات في الفترة دي.|No bookings in this period.
+payNow:تحصيل|Collect
+attPending:{n} حجز بيستنى التأكيد|{n} bookings waiting for confirmation
+attOne:حجز واحد بيستنى التأكيد|1 booking waiting for confirmation
+attGo:راجعي الحجوزات|Review bookings
+attNone:مفيش حاجة بتستنى. كله تمام.|Nothing is waiting. All clear.
+revRange:الإيرادات|Revenue
+maxSv:أقصى عدد 4 خدمات في الحجز الواحد|Up to 4 services per booking`
 };

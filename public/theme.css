@@ -1,61 +1,75 @@
 /* ==========================================================
-   theme.css — كل ما يخص الشكل يتعدّل من هنا فقط (ألوان، خطوط، مسافات، أحجام)
-   لا تحتاجي لفتح app.css لتغيير الهوية البصرية.
+   theme.css — كل ما يخص الشكل يتعدّل من هنا فقط (ألوان، خطوط، مسافات، أحجام، صور)
+   app.css = بنية وتخطيط فقط. غيّري القيم هنا ومتفتحيش app.css.
    ========================================================== */
 :root{
-/* ---- الألوان الأساسية ---- */
-
+/* ---- ألوان الهوية (من الصالون نفسه: جدران تيراكوتا، إضاءة عنابي، نحاس) ---- */
 --e0:#1d0807;--e1:#2d0d0a;--e2:#431510;--rose:#8c2f18;--cream:#F8E7CE;
 --gold:#DBA24F;--gold2:#F1CB8B;--gd:#8F4F1F;--terra:#C0622F;--terra2:#E08A4F;--burg:#5E1410;--amber:#F4B24C;
---iv:#FAF6EF;--sd:#EFE6DA;--ink:#261915;--mut:#6F5D52;--line:#E2D5C4;
 --ok:#2F7D55;--err:#B23A32;--wa:#0F7B41;--wa2:#0B6535; /* زرار واتساب */
---on-dk:#EFE3D3;--on-dk2:#C9B8A4;--on-dk3:#A8957F;--hair:#ffffff1a;
 --fd:'Italiana','IBM Plex Sans Arabic',serif;
 --fb:'IBM Plex Sans Arabic',system-ui,sans-serif;
 --fr:'Khallab','IBM Plex Sans Arabic',serif;
---r:4px;--rb:2px;
 --ease:cubic-bezier(.2,.7,.2,1);
 
-/* ---- ألوان الأقسام والكروت (كانت مكتوبة مباشرة داخل app.css) ---- */
+/* ---- أسطح الشغل (الحجز، حجزي، الكاشير، الإدارة): فاتحة وهادئة عشان القراءة والسرعة ---- */
+--ground:#F1EDE9;          /* خلفية الصفحة */
+--sheet:#FFFFFF;           /* الكروت والنماذج */
+--sheet-2:#F8F5F2;         /* خلفية ثانوية داخل الكارت */
+--iv:#FFFFFF;--sd:#F1EDE9;--cr2:#F8F5F2;
+--ink:#2A1512;             /* لون النص */
+--mut:#6C5E57;             /* نص ثانوي */
+--line:#E2D9D1;--line-2:#CDC1B7;
+--action:#6B1D14;--action-2:#541510;--on-action:#FFF4E8;  /* زرار رئيسي على الأسطح الفاتحة */
+--accent:#B4531F;          /* تمييز وروابط وحلقة التركيز على الفاتح */
+--warn:#9A5B0B;--warn-bg:#FBEFD7;--ok-bg:#E2F1E8;--err-bg:#F9E3E0;--info-bg:#EFE9E3;
+
+/* ---- أسطح الموقع العام (داكنة) ---- */
+--dk-bg:#1A0A08;
+--on-dk:#F1E4D4;--on-dk2:#CDBBA7;--on-dk3:#A8957F;--hair:#ffffff1a;
 --nav-bg:#120807;          /* خلفية الشريط العلوي */
---band-alt:#260e0a;        /* خلفية الأقسام الزوجية */
+--band-alt:#240F0C;        /* خلفية الأقسام الزوجية */
 --hero-bg:#3a140e;         /* لون الهيرو قبل تحميل الصورة */
 --hero-ink:#FBEEDB;        /* لون عنوان الهيرو */
 --hero-ink2:#EBD9C0;       /* لون نص الهيرو الفرعي */
---card-bg:var(--cream);    /* خلفية كارت الخدمة */
+--card-bg:#FBF6F0;         /* خلفية كارت الخدمة */
 --card-ink:#2B130C;        /* نص كارت الخدمة */
---on-gold:#2A0F0A;         /* لون النص فوق الأزرار الذهبية */
---focus:#F1CB8B;           /* حلقة التركيز بالكيبورد */
+--on-gold:#2A0F0A;         /* لون النص فوق الأزرار النحاسية */
+--focus:#B4531F;           /* حلقة التركيز بالكيبورد (الفاتح) */
+
+/* ---- مقاسات الاستدارة ---- */
+--r-s:8px;                 /* حقول وأزرار */
+--r-m:12px;                /* كروت */
+--r-l:18px;                /* ورقة الحجز والنوافذ */
+--r:var(--r-s);--rb:var(--r-s);
 
 /* ---- الصور ---- */
 /* غيّري اسم الملف فقط (ضعي الصورة الجديدة في public/img/) */
 --img-hero:url(/img/hero-front.webp);        /* هيرو ديسكتوب */
---img-hero-m:url(/img/hero-front.webp); /* هيرو موبايل */
---img-about:url(/img/about-front.webp);         /* صورة من نحن + خلفية الحجز */
---img-cat:url(/img/cbanner.webp);           /* بانر الفئات في الكاشير */
---img-contact:url(/img/facade-sm.webp);     /* خلفية تواصل معنا (موبايل) */
---img-contact-lg:url(/img/facade.webp);     /* خلفية تواصل معنا (ديسكتوب) */
---img-logo:url(/img/logo2.webp);            /* لوجو شاشة البداية */
---hero-pos:left 22%;                        /* نقطة تركيز صورة الهيرو */
+--img-hero-m:url(/img/hero-front.webp);      /* هيرو موبايل */
+--img-about:url(/img/about-front.webp);      /* صورة من نحن */
+--img-cat:url(/img/cbanner.webp);            /* بانر الكاشير */
+--img-contact:url(/img/facade-sm.webp);      /* خلفية تواصل معنا (موبايل) */
+--img-contact-lg:url(/img/facade.webp);      /* خلفية تواصل معنا (ديسكتوب) */
+--img-logo:url(/img/logo2.webp);             /* لوجو شاشة البداية */
+--hero-pos:left 22%;                         /* نقطة تركيز صورة الهيرو */
 
 /* ---- أماكن العناصر ---- */
---hero-tx-x:max(7%,24px);   /* بُعد نص الهيرو عن الحافة (زوّديه لتحريكه) */
+--hero-tx-x:max(7%,24px);   /* بُعد نص الهيرو عن الحافة */
 --about-img-order:0;        /* 0 = الصورة قبل النص، 1 = بعده */
 
 /* ---- المقاسات والمسافات ---- */
 --wrap-max:1140px;         /* أقصى عرض للمحتوى */
---band-y:92px;             /* المسافة العمودية بين الأقسام (ديسكتوب) */
+--band-y:84px;             /* المسافة العمودية بين الأقسام (ديسكتوب) */
 --band-x:20px;
---hero-min:clamp(330px,26vw,400px);
---hero-min-m:440px;        /* ارتفاع الهيرو على الموبايل */
---card-r:22px;             /* استدارة كروت الخدمات */
---card-img-h:176px;        /* ارتفاع صورة الكارت (ديسكتوب) */
---card-img-h-m:150px;      /* ارتفاع صورة الكارت (موبايل) */
---grid-min:235px;          /* أصغر عرض للكارت في الشبكة */
---grid-gap:22px;
---grid-gap-m:14px;
+--hero-min:clamp(420px,58vh,600px);
+--hero-min-m:520px;        /* ارتفاع الهيرو على الموبايل */
+--card-r:14px;             /* استدارة كروت الخدمات */
+--card-img-h:176px;
+--card-img-h-m:150px;
+--grid-min:250px;          /* أصغر عرض للكارت في الشبكة */
+--grid-gap:20px;
+--grid-gap-m:12px;
 --nav-px:2.4rem;
+--nav-h:76px;
 }
-
-/* حلقة تركيز واضحة لمستخدمي الكيبورد */
-:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:var(--rb)}

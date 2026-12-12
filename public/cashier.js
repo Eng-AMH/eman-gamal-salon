@@ -2,7 +2,8 @@
 let C={},SV=[],BR=[],BK=[],BKL=null,STF=[],tab=1,me,BID=0,BKID=0;
 let BKF={mode:'up',day:'',q:''};const BKD={mode:'up',day:'',q:''};
 const curBr=()=>me.role=='admin'?BID:me.branch_id;
-let CT=[];
+let CT=[],SQ='',SCAT='';
+const cname=k=>{const c=CT.find(x=>x.key==k);return c&&(c.name_ar||c.name_en)?(L=='ar'?c.name_ar||c.name_en:c.name_en||c.name_ar):t(k)};
 /* New-booking strip: a pending booking that arrives while this screen is open gets a strip with a WhatsApp button, so the cashier can ask the client to confirm at once.
    SEEN = every booking id already shown (first load = nothing is new); NB = new pending ids still waiting. Only the cashier/admin moves a booking to "confirmed" (the status box in the list). */
 let SEEN=null,NB=[];
@@ -26,11 +27,16 @@ const cur=()=>SV.filter(s=>C[s.id]),sum=()=>cur().reduce((a,s)=>a+s.price*C[s.id
 function render(){sfl();const b=BR.find(x=>x.id==(me.role=='admin'?BID:me.branch_id)),pend=BK.filter(x=>x.status=='pending').length;const lk=BKID&&BK.find(y=>y.id==BKID);if(BKID&&(!lk||!C[lk.service_id]))BKID=0;
 {const h=nbHtml();nb.innerHTML=h;nb.hidden=!h}who.textContent=t(me.role=='admin'?'admin':'cashier')+' - '+me.name+(b&&me.role!='admin'?' ('+nm(b)+')':'');bz.innerHTML=I('receipt')+' '+t('zrep');bd.textContent=pend||'';bd.hidden=!pend;
 t1.className=tab==1?'on':'';t2.className=tab==2?'on':'';t1.innerHTML=I('layout-dashboard')+' '+t('services');t2.innerHTML=I('shopping-bag')+' '+t('product');
-g.innerHTML=O(SV.filter(s=>(s.cat=='product')==(tab==2)&&!s.group),s=>`<button type=button class=tl data-click=c13 data-a="${esc(JSON.stringify([s.id]))}"><div class=ph>${src(s)?`<img src="${esc(src(s))}" alt>`:I(ci(s.cat),'big')}</div><h5>${nm(s)}</h5></button>`);
+{const base=SV.filter(s=>(s.cat=='product')==(tab==2)&&!s.group),ks=[...new Set(base.map(s=>s.cat))];if(SCAT&&!ks.includes(SCAT))SCAT='';
+cch.innerHTML=ks.length>1?O([''].concat(ks),k=>`<button type=button class="cchip ${k==SCAT?'on':''}" data-click=cCat data-a="${esc(JSON.stringify([k]))}">${k?I(ci(k)):''}${k?esc(cname(k)):t('allCats')}</button>`):'';
+const qq=SQ.trim().toLowerCase(),list=base.filter(s=>(!SCAT||s.cat==SCAT)&&(!qq||nm(s).toLowerCase().includes(qq)));cq.placeholder=t('findItem');
+g.innerHTML=list.length?O(list,s=>`<button type=button class="tl ${C[s.id]?'in':''}" data-click=c13 data-a="${esc(JSON.stringify([s.id]))}"><div class=ph>${src(s)?`<img src="${esc(src(s))}" alt>`:I(ci(s.cat),'big')}</div>${C[s.id]?`<span class=qb>${C[s.id]}</span>`:''}<div class=pb><h5>${nm(s)}</h5><span class=pp>${money(s.price)}</span></div></button>`):`<div class=em style="grid-column:1/-1">${I('search')}<span>${t('noRes')}</span></div>`}
 ch.innerHTML=I('shopping-cart')+' '+t('cart');
-items.innerHTML=(BKID&&lk?`<div class=row><b class=sp>${t('forBk')}: ${esc(lk.name)}</b><button class=ib aria-label="${t('del')}" data-click=c20>${I('x')}</button></div>`:'')+(!cur().length?`<div class=em>${I('shopping-cart')}<span>${t('empty')}</span></div>`:O(cur(),s=>`<div class=row><div class=ph style="width:56px;height:56px;border-radius:10px;overflow:hidden">${src(s)?`<img src="${esc(src(s))}" alt>`:I(ci(s.cat))}</div><div class=sp><b>${nm(s)}</b><small>${s.cat=='product'?money(s.price):t('oneSession')}</small><span class=q><button aria-label="+" data-click=c14 data-a="${esc(JSON.stringify([s.id]))}">${I('plus')}</button>${C[s.id]}<button aria-label="-" data-click=c15 data-a="${esc(JSON.stringify([s.id]))}">${I('minus')}</button></span></div><button class=ib aria-label="${t('del')}" data-click=c16 data-a="${esc(JSON.stringify([s.id]))}">${I('x')}</button></div>`));
+items.innerHTML=(BKID&&lk?`<div class=row><b class=sp>${t('forBk')}: ${esc(lk.name)}</b><button class=ib aria-label="${t('del')}" data-click=c20>${I('x')}</button></div>`:'')+(!cur().length?`<div class=em>${I('shopping-cart')}<span>${t('empty')}</span></div>`:O(cur(),s=>`<div class=row><div class=ph>${src(s)?`<img src="${esc(src(s))}" alt>`:I(ci(s.cat))}</div><div class=sp><b>${nm(s)}</b><small>${money(s.price)}${s.cat=='product'?'':' · '+t('oneSession')}</small><span class=q><button aria-label="+" data-click=c14 data-a="${esc(JSON.stringify([s.id]))}">${I('plus')}</button><span>${C[s.id]}</span><button aria-label="-" data-click=c15 data-a="${esc(JSON.stringify([s.id]))}">${I('minus')}</button></span></div><button class=ib aria-label="${t('del')}" data-click=c16 data-a="${esc(JSON.stringify([s.id]))}">${I('x')}</button></div>`));
 tt.textContent=money(sum()-dsc());dt.options[0].text=t('discEgp');dt.options[1].text=t('discPct');dv.placeholder=t('discL');sf.options[0].text=t('staffPick');sf2.options[0].text=sf3.options[0].text=t('staffMore');sfs();pm.options[0].text=t('cash');pm.options[1].text=t('card');
-bc.innerHTML=I('trash-2')+' '+t('clear');bp.innerHTML=I('printer')+' '+t('print');bpay.innerHTML=I('credit-card')+' '+t('pay')}
+bc.innerHTML=I('trash-2')+' '+t('clear');bp.innerHTML=I('printer')+' '+t('print');bpay.innerHTML=I('credit-card')+' '+t('pay');bpay.disabled=!cur().length;
+pmseg.innerHTML=['cash','card'].map(k=>`<button type=button class="${pm.value==k?'on':''}" data-click=pmSet data-a="${esc(JSON.stringify([k]))}">${I(k=='cash'?'tag':'credit-card')} ${t(k)}</button>`).join('');
+const n=Object.values(C).reduce((a,x)=>a+x,0);cbn.textContent=n?t('itemsN').replace('{n}',n):t('cart');cbt.textContent=money(sum()-dsc());cbv.textContent=t('viewCart');if(!n)document.body.classList.remove('cartopen')}
 const mkBook=()=>manualModal({branch:me.role=='admin'?BID:me.branch_id,services:SV,done:async()=>{await load();showBK()}});
 /* Booking status control. Admin (on this screen): all statuses. Cashier: may only confirm a pending booking (server rule); never cancel / no-show / reopen. */
 const bkSt=x=>{const opt=ss=>O(ss,s=>`<option value=${s} ${s==x.status?'selected':''}>${t(s)}</option>`),a=`data-change=c18 data-a="${esc(JSON.stringify([x.id]))}"`;
@@ -39,7 +45,7 @@ return x.status=='pending'?`<select aria-label="${t('cstat')}" ${a}>${opt(['pend
 /* Cashier bookings: today + upcoming only (never past), cancelled hidden, sorted by appointment time. Filters: all upcoming / today / one day / search. */
 const bkQuery=f=>{const p=new URLSearchParams({order:'appt',skip:'cancelled',from:cairoDay(0)});if(me&&me.role=='admin'&&BID)p.set('branch',BID);if(f.mode=='day'){const d=f.day||cairoDay(0);p.set('from',d);p.set('to',d)}if(f.q)p.set('q',f.q);return p.toString()};
 const loadBK=async()=>{setBK(await api('bookings?'+bkQuery(BKD)))};
-const bkTable=a=>a.length?`<table>${O(a,x=>`<tr${x.status=='pending'?' class=pd':''}><td>${esc(x.date)} ${esc(x.time)}</td><td>${esc(x.name)}<br>${esc(x.phone)}${x.note?`<br><small>${esc(x.note)}</small>`:''}</td><td>${esc(L=='ar'?x.sa:x.se)}</td><td>${bkSt(x)}${x.status=='pending'?`<br>${waBtn(x)}`:''}${['pending','confirmed'].includes(x.status)&&x.date<=cairoDay(0)?`<br><button class="btn sm" data-click=c19 data-a="${esc(JSON.stringify([x.id]))}">${I('credit-card')} ${t('payBk')}</button>`:''}</td></tr>`)}</table>${a.length>=200?`<p class=hint>${t('bkMore')}</p>`:''}`:`<div class=em>${I('calendar-days')}<span>${t('noData')}</span></div>`;
+const bkTable=a=>a.length?`<div class=bkl>${O(a,x=>`<div class="bki ${x.status=='pending'?'pd':''}"><div class=tm><b>${esc(x.time)}</b><small>${esc(x.date)}</small></div><div class=who2><b>${esc(x.name)}</b><small dir=ltr style="text-align:start">${esc(x.phone)}</small><small>${esc(L=='ar'?x.sa:x.se)}</small>${x.note?`<small>${esc(x.note)}</small>`:''}</div><div class=ac2>${bkSt(x)}${x.status=='pending'?waBtn(x):''}${['pending','confirmed'].includes(x.status)&&x.date<=cairoDay(0)?`<button class="btn sm" data-click=c19 data-a="${esc(JSON.stringify([x.id]))}">${I('credit-card')} ${t('payBk')}</button>`:''}</div></div>`)}</div>${a.length>=200?`<p class=hint>${t('bkMore')}</p>`:''}`:`<div class=em>${I('calendar-days')}<span>${t('bkEmpty')}</span></div>`;
 const bkBar=()=>{const td=cairoDay(0),up=BKF.mode=='up',tdy=BKF.mode=='day'&&BKF.day==td;return`<button class="btn sm ${up?'':'o'}" type=button data-click=bkUp>${t('bkUp')}</button><button class="btn sm ${tdy?'':'o'}" type=button data-click=bkToday>${t('bkToday')}</button><input type=date id=bkd min="${td}" value="${BKF.mode=='day'?esc(BKF.day):''}" data-change=bkDay aria-label="${t('date')}"><input id=bkq maxlength=40 placeholder="${t('searchBk')}" value="${esc(BKF.q)}" data-keydown=bkQ><button class="btn sm" type=button data-click=bkGo>${t('show')}</button>`};
 const bkSync=()=>{const e=document.getElementById('bkq');if(e)BKF.q=e.value.trim()};
 const bkRun=()=>act(async()=>{BKL=await api('bookings?'+bkQuery(BKF));const b=document.getElementById('bkb'),l=document.getElementById('bkl');if(b)b.innerHTML=bkBar();if(l)l.innerHTML=bkTable(BKL)});
@@ -69,8 +75,8 @@ H.c3=function(event,A){showBK()};/* onclick */
 H.c4=function(event,A){out()};/* onclick */
 H.c5=function(event,A){render()};/* onchange */
 H.c6=function(event,A){render()};/* oninput */
-H.c7=function(event,A){tab=1;render()};/* onclick */
-H.c8=function(event,A){tab=2;render()};/* onclick */
+H.c7=function(event,A){tab=1;SCAT='';render()};/* onclick */
+H.c8=function(event,A){tab=2;SCAT='';render()};/* onclick */
 H.c9=function(event,A){pay()};/* onclick */
 H.c10=function(event,A){today()};/* onclick */
 H.c11=function(event,A){zr()};/* onclick */
@@ -84,3 +90,9 @@ H.c18=function(event,A){chSt(A[0],this)};/* onchange */
 H.c19=function(event,A){payBk(A[0])};/* onclick */
 H.c20=function(event,A){BKID=0;C={};render()};/* onclick */
 H.nbx=function(event,A){NB=NB.filter(i=>!A.includes(i));render()};/* dismiss one strip row */
+
+H.cartT=function(){document.body.classList.toggle('cartopen')};
+H.pmSet=function(ev,A){pm.value=A[0];render()};
+H.cCat=function(ev,A){SCAT=A[0];render()};
+H.cSrch=function(){SQ=this.value;render()};
+document.addEventListener('click',e=>{if(document.body.classList.contains('cartopen')&&!e.target.closest('.cart,.cartbar'))document.body.classList.remove('cartopen')});
