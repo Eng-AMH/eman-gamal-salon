@@ -302,8 +302,8 @@ section[id]{scroll-margin-top:64px}
 .foot{background:linear-gradient(#120504,#0b0303);border-top:1px solid #c0622f66;position:relative}
 .foot::before{content:'';position:absolute;inset-inline:20%;top:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--amber),transparent)}
 .sh i{background:linear-gradient(90deg,transparent,var(--amber),transparent);width:90px}
-.btn:not(.s):not(.o):not(.d):not(.dg){background:linear-gradient(180deg,#e8b45e,#d39a45);border-color:#d39a45;color:var(--on-gold)}
-.btn:not(.s):not(.o):not(.d):not(.dg):hover{background:linear-gradient(180deg,#f6c978,#e3ab55);border-color:#e3ab55}
+.btn:not(.s):not(.o):not(.d):not(.dg):not(.wa){background:linear-gradient(180deg,#e8b45e,#d39a45);border-color:#d39a45;color:var(--on-gold)}
+.btn:not(.s):not(.o):not(.d):not(.dg):not(.wa):hover{background:linear-gradient(180deg,#f6c978,#e3ab55);border-color:#e3ab55}
 .pills .on{background:linear-gradient(180deg,#e8b45e,#d39a45)}
 /* wizard slots */
 .slots .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:50px;line-height:1.15}
@@ -339,3 +339,13 @@ section[id]{scroll-margin-top:64px}
 .sedit input{margin:0}
 @media(max-width:700px){.sedit .sr2{grid-template-columns:1fr 1fr}}
 .bkbar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.8rem 0}.bkbar input{width:auto;min-width:140px;flex:1 1 140px}
+
+.svl{display:grid;gap:.5rem;margin:.4rem 0 .8rem}.svi{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.55rem .8rem;border:1px solid var(--line);border-radius:10px}.svi small{display:block;opacity:.7}.svt{margin:.2rem 0 0}
+/* WhatsApp-to-confirm button + new-booking strip (cashier) */
+.btn.wa{background:var(--wa);border-color:var(--wa);color:#fff;font-weight:600;text-decoration:none}.btn.wa:hover{background:var(--wa2);border-color:var(--wa2)}
+tr.pd td{background:#dba24f1f}
+td .btn.wa{margin-top:.35rem}
+.nb{display:grid;gap:.5rem;padding:.6rem 1.4rem;background:#fff4dc;border-bottom:2px solid var(--gold);color:var(--ink)}
+.nbi{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}.nbi .nbt{flex:1 1 220px;min-width:0;line-height:1.5}.nbi .nbt .ic{color:var(--gd)}
+.nbi .ib{color:var(--mut)}.nbi .ib:hover{color:var(--ink)}
+.nb>.btn.o{justify-self:start}

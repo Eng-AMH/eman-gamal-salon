@@ -3,9 +3,15 @@ let C={},SV=[],BR=[],BK=[],BKL=null,STF=[],tab=1,me,BID=0,BKID=0;
 let BKF={mode:'up',day:'',q:''};const BKD={mode:'up',day:'',q:''};
 const curBr=()=>me.role=='admin'?BID:me.branch_id;
 let CT=[];
+/* New-booking strip: a pending booking that arrives while this screen is open gets a strip with a WhatsApp button, so the cashier can ask the client to confirm at once.
+   SEEN = every booking id already shown (first load = nothing is new); NB = new pending ids still waiting. Only the cashier/admin moves a booking to "confirmed" (the status box in the list). */
+let SEEN=null,NB=[];
+const setBK=b=>{BK=b;if(SEEN)BK.forEach(x=>{if(x.status=='pending'&&!SEEN.has(x.id))NB.unshift(x.id)});SEEN=new Set([...(SEEN||[]),...BK.map(x=>x.id)]);NB=NB.filter(id=>BK.some(x=>x.id==id&&x.status=='pending'))};
+const waBtn=(x,c='')=>`<a class="btn wa sm ${c}" target=_blank rel=noopener href="${esc(waLink(x,'q'))}">${I('message-circle')} ${t('waAsk')}</a>`;
+const nbHtml=()=>{const a=NB.map(id=>BK.find(x=>x.id==id)).filter(Boolean);return a.slice(0,3).map(x=>`<div class=nbi><span class=nbt>${I('bell')} <b>${t('nbNew')}:</b> ${esc(x.name)} · ${esc(L=='ar'?x.sa:x.se)} · ${esc(x.date)} ${esc(x.time)}</span>${waBtn(x)}<button class=ib aria-label="${t('closeBtn')}" data-click=nbx data-a="${esc(JSON.stringify([x.id]))}">${I('x')}</button></div>`).join('')+(a.length>3?`<button class="btn sm o" type=button data-click=c3>+${a.length-3} ${t('nbMore')}</button>`:'')};
 const ci=k=>{const c=CT.find(x=>x.key==k);return(c&&c.icon)||(SITE.categories||{})[k]||(k=='product'?'shopping-bag':'sparkles')};
 const src=s=>safeImg(s.img);
-async function load(){const[p,b,st]=await Promise.all([api('public'),api('bookings?'+bkQuery(BKD)),api('staff').catch(()=>[])]);SV=p.services;CT=p.categories||[];BR=p.branches;BK=b;STF=st;sfl()}
+async function load(){const[p,b,st]=await Promise.all([api('public'),api('bookings?'+bkQuery(BKD)),api('staff').catch(()=>[])]);SV=p.services;CT=p.categories||[];BR=p.branches;setBK(b);STF=st;sfl()}
 const elig=()=>{const sts=[...new Set(cur().filter(s=>s.cat!='product').map(s=>s.station||s.cat))];return STF.filter(x=>x.branch_id==curBr()&&(!sts.length||(x.skills||'').split(',').some(c=>sts.includes(c))))};
 const sfl=()=>{const o=O(elig(),x=>`<option value=${+x.id}>${esc(x.name)}</option>`);[[sf,'staffPick'],[sf2,'staffMore'],[sf3,'staffMore']].forEach(([e,k])=>{const c=e.value;e.innerHTML=`<option value="">${t(k)}</option>`+o;e.value=c});sfs()};
 const sfs=()=>{if(!sf.value)sf2.value='';if(!sf2.value)sf3.value='';sf2.style.display=sf.value?'':'none';sf3.style.display=sf2.value?'':'none'};
@@ -14,7 +20,7 @@ const dsc=()=>{const v=+dv.value||0,m=sum();if(v<=0)return 0;return dt.value=='p
 guard(['cashier','admin'],async u=>{me=u;await load();BID=u.role=='admin'?(BR[0]&&BR[0].id)||0:u.branch_id;if(u.role=='admin')await loadBK();if(u.role=='admin'){bsel.classList.remove('hide');bsel.innerHTML=O(BR,b=>`<option value=${b.id}>${nm(b)}</option>`);bsel.value=BID}else{dt.parentElement.classList.add('hide')}sfl();app.classList.remove('hide');applyLang();let LP;poll(async()=>{const p=await api('pending');notifyNew(p.pending);const k=p.pending+'/'+p.last;if(k!=LP){LP=k;await load();render()}},45000)});
 const cur=()=>SV.filter(s=>C[s.id]),sum=()=>cur().reduce((a,s)=>a+s.price*C[s.id],0);
 function render(){sfl();const b=BR.find(x=>x.id==(me.role=='admin'?BID:me.branch_id)),pend=BK.filter(x=>x.status=='pending').length;const lk=BKID&&BK.find(y=>y.id==BKID);if(BKID&&(!lk||!C[lk.service_id]))BKID=0;
-who.textContent=t(me.role=='admin'?'admin':'cashier')+' - '+me.name+(b&&me.role!='admin'?' ('+nm(b)+')':'');bz.innerHTML=I('receipt')+' '+t('zrep');bd.textContent=pend||'';bd.hidden=!pend;
+{const h=nbHtml();nb.innerHTML=h;nb.hidden=!h}who.textContent=t(me.role=='admin'?'admin':'cashier')+' - '+me.name+(b&&me.role!='admin'?' ('+nm(b)+')':'');bz.innerHTML=I('receipt')+' '+t('zrep');bd.textContent=pend||'';bd.hidden=!pend;
 t1.className=tab==1?'on':'';t2.className=tab==2?'on':'';t1.innerHTML=I('layout-dashboard')+' '+t('services');t2.innerHTML=I('shopping-bag')+' '+t('product');
 g.innerHTML=O(SV.filter(s=>(s.cat=='product')==(tab==2)&&!s.group),s=>`<button type=button class=tl data-click=c13 data-a="${esc(JSON.stringify([s.id]))}"><div class=ph>${src(s)?`<img src="${esc(src(s))}" alt>`:I(ci(s.cat),'big')}</div><h5>${nm(s)}</h5></button>`);
 ch.innerHTML=I('shopping-cart')+' '+t('cart');
@@ -28,8 +34,8 @@ if(me.role=='admin')return `<select aria-label="${t('cstat')}" ${a}>${opt(['pend
 return x.status=='pending'?`<select aria-label="${t('cstat')}" ${a}>${opt(['pending','confirmed'])}</select>`:`<span class="pill ${esc(x.status)}">${t(x.status)}</span>`};
 /* Cashier bookings: today + upcoming only (never past), cancelled hidden, sorted by appointment time. Filters: all upcoming / today / one day / search. */
 const bkQuery=f=>{const p=new URLSearchParams({order:'appt',skip:'cancelled',from:cairoDay(0)});if(me&&me.role=='admin'&&BID)p.set('branch',BID);if(f.mode=='day'){const d=f.day||cairoDay(0);p.set('from',d);p.set('to',d)}if(f.q)p.set('q',f.q);return p.toString()};
-const loadBK=async()=>{BK=await api('bookings?'+bkQuery(BKD))};
-const bkTable=a=>a.length?`<table>${O(a,x=>`<tr><td>${esc(x.date)} ${esc(x.time)}</td><td>${esc(x.name)}<br>${esc(x.phone)}${x.note?`<br><small>${esc(x.note)}</small>`:''}</td><td>${esc(L=='ar'?x.sa:x.se)}</td><td>${bkSt(x)}${['pending','confirmed'].includes(x.status)&&x.date<=cairoDay(0)?`<br><button class="btn sm" data-click=c19 data-a="${esc(JSON.stringify([x.id]))}">${I('credit-card')} ${t('payBk')}</button>`:''}</td></tr>`)}</table>${a.length>=200?`<p class=hint>${t('bkMore')}</p>`:''}`:`<div class=em>${I('calendar-days')}<span>${t('noData')}</span></div>`;
+const loadBK=async()=>{setBK(await api('bookings?'+bkQuery(BKD)))};
+const bkTable=a=>a.length?`<table>${O(a,x=>`<tr${x.status=='pending'?' class=pd':''}><td>${esc(x.date)} ${esc(x.time)}</td><td>${esc(x.name)}<br>${esc(x.phone)}${x.note?`<br><small>${esc(x.note)}</small>`:''}</td><td>${esc(L=='ar'?x.sa:x.se)}</td><td>${bkSt(x)}${x.status=='pending'?`<br>${waBtn(x)}`:''}${['pending','confirmed'].includes(x.status)&&x.date<=cairoDay(0)?`<br><button class="btn sm" data-click=c19 data-a="${esc(JSON.stringify([x.id]))}">${I('credit-card')} ${t('payBk')}</button>`:''}</td></tr>`)}</table>${a.length>=200?`<p class=hint>${t('bkMore')}</p>`:''}`:`<div class=em>${I('calendar-days')}<span>${t('noData')}</span></div>`;
 const bkBar=()=>{const td=cairoDay(0),up=BKF.mode=='up',tdy=BKF.mode=='day'&&BKF.day==td;return`<button class="btn sm ${up?'':'o'}" type=button data-click=bkUp>${t('bkUp')}</button><button class="btn sm ${tdy?'':'o'}" type=button data-click=bkToday>${t('bkToday')}</button><input type=date id=bkd min="${td}" value="${BKF.mode=='day'?esc(BKF.day):''}" data-change=bkDay aria-label="${t('date')}"><input id=bkq maxlength=40 placeholder="${t('searchBk')}" value="${esc(BKF.q)}" data-keydown=bkQ><button class="btn sm" type=button data-click=bkGo>${t('show')}</button>`};
 const bkSync=()=>{const e=document.getElementById('bkq');if(e)BKF.q=e.value.trim()};
 const bkRun=()=>act(async()=>{BKL=await api('bookings?'+bkQuery(BKF));const b=document.getElementById('bkb'),l=document.getElementById('bkl');if(b)b.innerHTML=bkBar();if(l)l.innerHTML=bkTable(BKL)});
@@ -53,7 +59,7 @@ function prZ(){const z=ZR;if(!z)return;rc.innerHTML=`<h2>EMAN GAMAL</h2><p>${t('
 ;if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 
 /* Event handlers (CSP: no inline handlers). Dispatched by the delegation block in app.js via data-click / data-change / data-input / data-keydown. */
-H.c1=function(event,A){BID=+this.value;C={};BKID=0;sfl();render();loadBK().then(render).catch(()=>{})};/* onchange */
+H.c1=function(event,A){BID=+this.value;C={};BKID=0;SEEN=null;NB=[];sfl();render();loadBK().then(render).catch(()=>{})};/* onchange */
 H.c2=function(event,A){setLang()};/* onclick */
 H.c3=function(event,A){showBK()};/* onclick */
 H.c4=function(event,A){out()};/* onclick */
@@ -73,3 +79,4 @@ H.c17=function(event,A){mkBook()};/* onclick */
 H.c18=function(event,A){chSt(A[0],this)};/* onchange */
 H.c19=function(event,A){payBk(A[0])};/* onclick */
 H.c20=function(event,A){BKID=0;C={};render()};/* onclick */
+H.nbx=function(event,A){NB=NB.filter(i=>i!=A[0]);render()};/* dismiss one strip row */

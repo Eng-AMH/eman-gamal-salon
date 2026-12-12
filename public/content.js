@@ -299,6 +299,8 @@ waConfirm:أكّدي على واتساب|Confirm on WhatsApp
 manageBk:إدارة حجزي|Manage my booking
 bkLookup:ابحثي عن حجزك|Find your booking
 refNo:الرقم المرجعي|Reference number
+addSvc:إضافة خدمة أخرى|Add another service
+chainNote:الخدمات بتتنفذ ورا بعض بالترتيب ده في نفس اليوم|Services are done one after another, same day
 last4:آخر 4 أرقام من الهاتف|Last 4 digits of phone
 cancelBk:إلغاء الحجز|Cancel booking
 cancelDone:تم إلغاء الحجز|Booking cancelled
@@ -312,6 +314,9 @@ manualBk:حجز جديد|New booking
 bkNote:ملاحظة|Note
 sendConfirm:رسالة تأكيد|Confirmation message
 sendRemind:رسالة تذكير|Reminder message
+waAsk:واتساب للتأكيد|WhatsApp to confirm
+nbNew:حجز جديد بانتظار تأكيدك|New booking waiting for your confirmation
+nbMore:حجوزات تانية بانتظار التأكيد|more bookings waiting
 policy:سياسة الحجز|Booking policy
 leadMin:أقل مدة قبل الموعد (دقيقة)|Minimum notice (minutes)
 maxDays:أقصى مدة حجز مقدّم (يوم)|Max days ahead

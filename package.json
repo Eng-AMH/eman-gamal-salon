@@ -4,7 +4,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "test": "node --experimental-sqlite tests/run.mjs && node --experimental-sqlite tests/menu.mjs && node --experimental-sqlite tests/stages.mjs && node --experimental-sqlite tests/group.mjs && node --experimental-sqlite tests/closures.mjs && node --experimental-sqlite tests/cashier_list.mjs && node --experimental-sqlite tests/pending_expiry.mjs && node --experimental-sqlite tests/branch_hours.mjs && node --experimental-sqlite tests/slots_why.mjs && node --experimental-sqlite tests/dup_top.mjs && node --experimental-sqlite tests/misc_fixes.mjs && node --experimental-sqlite tests/terms_warn.mjs"
+    "test": "node --experimental-sqlite tests/run.mjs && node --experimental-sqlite tests/menu.mjs && node --experimental-sqlite tests/stages.mjs && node --experimental-sqlite tests/group.mjs && node --experimental-sqlite tests/closures.mjs && node --experimental-sqlite tests/cashier_list.mjs && node --experimental-sqlite tests/pending_expiry.mjs && node --experimental-sqlite tests/branch_hours.mjs && node --experimental-sqlite tests/slots_why.mjs && node --experimental-sqlite tests/dup_top.mjs && node --experimental-sqlite tests/misc_fixes.mjs && node --experimental-sqlite tests/terms_warn.mjs && node --experimental-sqlite tests/multi_book.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.45.0"

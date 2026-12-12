@@ -404,8 +404,19 @@ export default {
     if (p == "/" && (r.method == "GET" || r.method == "HEAD")) {
       // Home page: make og:url / og:image / twitter:image absolute (crawlers need full URLs and
       // do not run JavaScript). The source HTML keeps relative paths, so it still works without this.
-      const a = await env.ASSETS.fetch(r);
+      const rh = new Headers(r.headers);
+      rh.delete("if-none-match");
+      rh.delete("if-modified-since");
+      const a = await env.ASSETS.fetch(new Request(r, { headers: rh }));
       if (!a.ok || !(a.headers.get("content-type") || "").includes("text/html")) return a;
+      // the menu data rides inside the page itself, so it shows at once with no extra request
+      let pd = "";
+      try {
+        await boot(env);
+        const pu = new URL(u.origin + "/api/public"),
+          pr = await api(new Request(pu), env, pu, "/api/public");
+        if (pr.ok) pd = (await pr.text()).replace(/</g, "\\u003c");
+      } catch (e) {}
       const html = (await a.text()).replace(
         /(<meta (?:property=og:(?:image|url)|name=twitter:image) content=)(\/[^\s>]*)/g,
         (_, k, v) => k + u.origin + v,
@@ -413,7 +424,12 @@ export default {
       const h = new Headers(a.headers);
       h.delete("content-length");
       h.delete("content-encoding");
-      return new Response(r.method == "HEAD" ? null : html, { status: a.status, headers: h });
+      if (pd) {
+        h.delete("etag");
+        h.set("cache-control", "no-cache");
+      }
+      const html2 = pd ? html.replace(/(<body[^>]*>)/, (m0) => m0 + '<script type="application/json" id="pd">' + pd + "</script>") : html;
+      return new Response(r.method == "HEAD" ? null : html2, { status: a.status, headers: h });
     }
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(r);
     try {
@@ -784,7 +800,9 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     const ph = normPhone(B.phone),
       name = cleanName(B.name),
       bid = +B.branch_id,
-      sid = +B.service_id,
+      // one booking request can hold several services (max 4): they run one after another, each is its own booking row
+      ids = (Array.isArray(B.service_ids) && B.service_ids.length ? B.service_ids : [B.service_id]).map(Number),
+      sid = ids[0],
       date = B.date,
       time = B.time,
       cr =
@@ -792,8 +810,9 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     if (!(
       Number.isInteger(bid) &&
       bid > 0 &&
-      Number.isInteger(sid) &&
-      sid > 0 &&
+      ids.length <= 4 &&
+      new Set(ids).size == ids.length &&
+      ids.every((n) => Number.isInteger(n) && n > 0) &&
       isDate(date) &&
       typeof time == "string" &&
       /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
@@ -803,8 +822,8 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     ))
       throw new Error("400");
     if (cr) {
-      const d = await one("select ref from bookings where client_ref=?", cr);
-      if (d) return J({ ok: 1, ref: d.ref });
+      const d = await all("select ref from bookings where client_ref=? or client_ref like ? order by id", cr, cr + "-%");
+      if (d.length) return J({ ok: 1, ref: d[0].ref, refs: d.map((x) => x.ref) });
     }
     const bl = await one("select blocked from cust where phone=?", ph);
     if (bl && bl.blocked) return J({ error: "full" }, 409);
@@ -814,20 +833,26 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     await expirePending(pl);
     const pw = Math.floor(Date.now() / 864e5),
       pk = await one("select n from rl2 where k=? and w=?", "book:ph:" + ph, pw);
-    if (pk && pk.n >= pl.ph_max) throw new Error("429");
-    const sv = await one(`select * from services where id=? and ${SV_OK}`, sid),
-      br = await one("select * from branches where id=?", bid);
-    if (!sv || !br || (await one("select 1 x from services where parent_id=? and active=1", sv.id))) throw new Error("400");
-    const code = sv.station || sv.cat,
-      mins = sv.mins || 30,
-      sm = mm(time),
-      em = sm + mins,
+    if (pk && pk.n + ids.length > pl.ph_max) throw new Error("429");
+    const svs = [];
+    for (const id of ids) {
+      const s1 = await one(`select * from services where id=? and ${SV_OK}`, id);
+      if (!s1 || (await one("select 1 x from services where parent_id=? and active=1", s1.id))) throw new Error("400");
+      svs.push(s1);
+    }
+    const br = await one("select * from branches where id=?", bid),
       cz = cairo(),
       cl = await one("select 1 x from closures where branch_id=? and date=?", bid, date);
-    if (!dayOK(br, date, sm, cz.date, cl, pl) || !slotOK(br, mins, date, sm, cz.date, cz.min, pl, sv))
-      throw new Error("400");
-    {
-      const rs = rushList(pl);
+    if (!br || !dayOK(br, date, mm(time), cz.date, cl, pl)) throw new Error("400");
+    const rs = rushList(pl),
+      plan = [];
+    let t0 = mm(time);
+    for (const sv of svs) {
+      const mins = sv.mins || 30,
+        sm = Math.ceil(t0 / 30) * 30,
+        em = sm + mins,
+        code = sv.station || sv.cat;
+      if (!slotOK(br, mins, date, sm, cz.date, cz.min, pl, sv)) throw new Error("400");
       if (rs.length) {
         const st0 = await one("select seats from stations where branch_id=? and code=?", bid, code),
           bs0 = await all(
@@ -838,53 +863,129 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
           );
         if (!fits(bs0, sm, em, effCap(st0 ? st0.seats : 0, rs, sm, em))) return J({ error: "full" }, 409);
       }
+      plan.push({ sv, code, sm, em });
+      t0 = em;
     }
-    const ref = mkref();
-    let x;
-    try {
-      x = await insBook(
-      bid,
-      sid,
-      code,
-      date,
-      time,
-      sm,
-      em,
-      name,
-      ph,
-      ref,
-      sv,
-      cr,
-      pl.auto ? "confirmed" : "pending",
-      null,
-      sv.staff_need || 1,
-      +br.walkin_staff || 0,
-      ph,
-      );
-    } catch (e) {
-      const d = cr && (await one("select ref from bookings where client_ref=?", cr));
-      if (d) return J({ ok: 1, ref: d.ref });
-      throw e;
+    const refs = [],
+      undo = async () => {
+        for (const x of refs) await q("delete from bookings where ref=?", x).run();
+      };
+    for (const [i, p] of plan.entries()) {
+      const ref = mkref();
+      let x;
+      try {
+        x = await insBook(
+          bid,
+          p.sv.id,
+          p.code,
+          date,
+          hhmm(p.sm),
+          p.sm,
+          p.em,
+          name,
+          ph,
+          ref,
+          p.sv,
+          cr ? (i ? (cr.length <= 60 ? cr + "-" + (i + 1) : null) : cr) : null,
+          pl.auto ? "confirmed" : "pending",
+          null,
+          p.sv.staff_need || 1,
+          +br.walkin_staff || 0,
+          ph,
+        );
+      } catch (e) {
+        await undo();
+        const d = cr && (await all("select ref from bookings where client_ref=? or client_ref like ? order by id", cr, cr + "-%"));
+        if (d && d.length) return J({ ok: 1, ref: d[0].ref, refs: d.map((y) => y.ref) });
+        throw e;
+      }
+      if (x.meta.changes != 1) {
+        await undo();
+        // refused: was it because this same phone already holds a pending/confirmed booking that overlaps this time?
+        const dp = await one(
+          "select ref from bookings where phone=? and date=? and status in('pending','confirmed') and start_min<? and end_min>? limit 1",
+          ph,
+          date,
+          p.em,
+          p.sm,
+        );
+        return J(dp ? { error: "dup", ref: dp.ref } : { error: "full" }, 409);
+      }
+      refs.push(ref);
     }
-    if (x.meta.changes != 1) {
-      // refused: was it because this same phone already holds a pending/confirmed booking that overlaps this time?
-      const dp = await one(
-        "select ref from bookings where phone=? and date=? and status in('pending','confirmed') and start_min<? and end_min>? limit 1",
-        ph,
-        date,
-        em,
-        sm,
-      );
-      return J(dp ? { error: "dup", ref: dp.ref } : { error: "full" }, 409);
-    }
-    await rlw("book:ph:" + ph, 864e5, pl.ph_max).catch(() => {});
-    return J({ ok: 1, ref });
+    for (let i = 0; i < refs.length; i++) await rlw("book:ph:" + ph, 864e5, pl.ph_max).catch(() => {});
+    return J({ ok: 1, ref: refs[0], refs });
   }
   if (k == "GET /api/slots") {
     const g = u.searchParams,
       bid = +g.get("branch"),
       sid = +g.get("service"),
       date = g.get("date");
+    const sidl = String(g.get("service") || "").split(",");
+    if (sidl.length > 1) {
+      // several services in a row: a start time is free only if EVERY service is free at its own turn (each starts on the next 30-min mark after the previous one ends)
+      const ids = sidl.map(Number);
+      if (ids.length > 4 || new Set(ids).size != ids.length || !(bid > 0 && isDate(date)) || !ids.every((n) => Number.isInteger(n) && n > 0)) throw new Error("400");
+      const br = await one("select * from branches where id=?", bid),
+        svs = [];
+      if (!br) throw new Error("400");
+      for (const id of ids) {
+        const s1 = await one(`select * from services where id=? and ${SV_OK}`, id);
+        if (!s1 || (await one("select 1 x from services where parent_id=? and active=1", s1.id))) throw new Error("400");
+        svs.push(s1);
+      }
+      const pl = await gp();
+      await expirePending(pl);
+      const cz = cairo(),
+        cl = await one("select 1 x from closures where branch_id=? and date=?", bid, date),
+        rs = rushList(pl),
+        all0 = await all(
+          "select station,start_min,end_min,coalesce(staff_need,1) need from bookings where branch_id=? and date=? and status not in('cancelled','no_show')",
+          bid,
+          date,
+        ),
+        stfAll = await all("select skills from staff where branch_id=? and active=1", bid),
+        nst = staffEff(br, stfAll.length),
+        cx = [];
+      for (const s1 of svs) {
+        const code = s1.station || s1.cat,
+          st = await one("select seats from stations where branch_id=? and code=?", bid, code),
+          nq = Math.min(nst, stfAll.filter((x) => skl(x.skills).includes(code)).length);
+        cx.push({ sv: s1, mins: s1.mins || 30, cap: st ? st.seats : 0, bs: all0.filter((b) => b.station == code), nq, need: s1.staff_need || 1 });
+      }
+      const o = [];
+      if (dayOK(br, date, 0, cz.date, cl, pl))
+        for (let m = br.open_min ?? 600; m < (br.close_min ?? 1320); m += 30) {
+          let t = m,
+            ok = true,
+            left = Infinity,
+            capm = Infinity;
+          for (const c of cx) {
+            const s0 = Math.ceil(t / 30) * 30,
+              e0 = s0 + c.mins;
+            if (!slotOK(br, c.mins, date, s0, cz.date, cz.min, pl, c.sv)) {
+              ok = false;
+              break;
+            }
+            const ec = effCap(c.cap, rs, s0, e0);
+            capm = Math.min(capm, ec, Math.floor(nst / c.need), Math.floor(c.nq / c.need));
+            left = Math.min(left, leftAt(c.bs, s0, e0, ec), staffLeft(all0, s0, e0, nst, c.need), staffLeft(c.bs, s0, e0, c.nq, c.need));
+            t = e0;
+          }
+          if (ok) o.push({ t: hhmm(m), free: left > 0 ? 1 : 0, left, cap: capm });
+        }
+      if (g.get("why") != "1") return J(o, 200, { "cache-control": "no-store" });
+      let why = null;
+      if (!o.length || o.every((x) => !x.free)) {
+        if (date < cz.date) why = "past";
+        else if (date > addDays(cz.date, pl.maxdays)) why = "far";
+        else if (cl) why = "closed";
+        else if (br.off_day != null && new Date(date + "T00:00:00Z").getUTCDay() == br.off_day) why = "off";
+        else if (o.length) why = "full";
+        else why = date == cz.date ? "late" : "none";
+      }
+      return J({ slots: o, why }, 200, { "cache-control": "no-store" });
+    }
     if (!(bid > 0 && sid > 0 && isDate(date))) throw new Error("400");
     const sv = await one(`select * from services where id=? and ${SV_OK}`, sid),
       br = await one("select * from branches where id=?", bid);

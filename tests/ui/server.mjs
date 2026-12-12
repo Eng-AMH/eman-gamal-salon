@@ -20,8 +20,10 @@ http.createServer(async (req, res) => {
     res.writeHead(r.status, hd); res.end(Buffer.from(await r.arrayBuffer())); return;
   }
   const f = ROUTE[u.pathname] || u.pathname.slice(1);
-  const fp = path.join(PUB, f);
-  if (!fp.startsWith(PUB) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { res.writeHead(404); res.end("nf"); return; }
+  let fp = path.join(PUB, f);
+  // demo-only photos (SEED_DEMO services use /img/hair.jpg etc.) live in tests/ui/demo-img, not in the deployed public/ folder
+  if (!fs.existsSync(fp) && u.pathname.startsWith("/img/")) { const d = path.join(path.dirname(new URL(import.meta.url).pathname), "demo-img", path.basename(u.pathname)); if (fs.existsSync(d)) fp = d; }
+  if (!(fp.startsWith(PUB) || fp.includes("/tests/ui/demo-img/")) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { res.writeHead(404); res.end("nf"); return; }
   res.writeHead(200, { "content-type": MIME[path.extname(fp)] || "application/octet-stream", "content-security-policy": csp });
   res.end(fs.readFileSync(fp));
 }).listen(8799, () => console.log("up", csp));
