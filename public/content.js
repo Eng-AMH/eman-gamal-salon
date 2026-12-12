@@ -29,6 +29,14 @@ name:الاسم|Name
 phone:الهاتف|Phone
 booked:تم استلام حجزك، هنأكد معاكي قريب|Booking received. We will confirm soon.
 bad2:من فضلك أكملي كل الحقول|Please fill every field
+needSvc:اختاري الخدمة والفرع الأول|Please choose a service and a branch first
+needDate:اختاري التاريخ الأول|Please choose a date first
+needTime:اختاري الوقت الأول|Please choose a time first
+needName:اكتبي اسمك (حرفين على الأقل)|Please enter your name (at least 2 letters)
+needPhone:رقم الموبايل غير صحيح، اكتبيه 11 رقم زي 01012345678|Invalid mobile number, please enter 11 digits like 01012345678
+needConsent:علّمي على خانة الموافقة تحت عشان نكمل الحجز|Please tick the consent box below to continue
+badSlot:الموعد ده مبقاش متاح، اختاري وقت تاني|This time is no longer available, please choose another
+badSvc:الخدمة دي مش متاحة للحجز دلوقتي، اختاري خدمة تانية|This service cannot be booked right now, please choose another
 login:دخول|Sign in
 cashLogin:دخول الكاشير|Cashier sign in
 setup:إنشاء حساب المدير الأول|Create first admin

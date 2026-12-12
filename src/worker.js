@@ -781,7 +781,14 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     });
   }
   if (k == "POST /api/book") {
-    if (B.hp || B.consent !== true) throw new Error("400");
+    if (B.hp) throw new Error("400");
+    // field-specific 400s: same {error:"bad"} body plus `field`, so the booking form can say WHAT to fix instead of a generic message
+    if (B.consent !== true) return J({ error: "bad", field: "consent" }, 400);
+    if (!normPhone(B.phone)) return J({ error: "bad", field: "phone" }, 400);
+    {
+      const n0 = cleanName(B.name);
+      if (n0.length < 2 || n0.length > 60) return J({ error: "bad", field: "name" }, 400);
+    }
     if (env.TURNSTILE_SECRET) {
       const tk = String(B.ts || "");
       if (!tk || tk.length > 2048) throw new Error("400");
@@ -837,13 +844,15 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     const svs = [];
     for (const id of ids) {
       const s1 = await one(`select * from services where id=? and ${SV_OK}`, id);
-      if (!s1 || (await one("select 1 x from services where parent_id=? and active=1", s1.id))) throw new Error("400");
+      if (!s1 || (await one("select 1 x from services where parent_id=? and active=1", s1.id)))
+        return J({ error: "bad", field: "service" }, 400);
       svs.push(s1);
     }
     const br = await one("select * from branches where id=?", bid),
       cz = cairo(),
       cl = await one("select 1 x from closures where branch_id=? and date=?", bid, date);
-    if (!br || !dayOK(br, date, mm(time), cz.date, cl, pl)) throw new Error("400");
+    if (!br) throw new Error("400");
+    if (!dayOK(br, date, mm(time), cz.date, cl, pl)) return J({ error: "bad", field: "slot" }, 400);
     const rs = rushList(pl),
       plan = [];
     let t0 = mm(time);
@@ -852,7 +861,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         sm = Math.ceil(t0 / 30) * 30,
         em = sm + mins,
         code = sv.station || sv.cat;
-      if (!slotOK(br, mins, date, sm, cz.date, cz.min, pl, sv)) throw new Error("400");
+      if (!slotOK(br, mins, date, sm, cz.date, cz.min, pl, sv)) return J({ error: "bad", field: "slot" }, 400);
       if (rs.length) {
         const st0 = await one("select seats from stations where branch_id=? and code=?", bid, code),
           bs0 = await all(
