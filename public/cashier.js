@@ -8,7 +8,11 @@ let CT=[];
 let SEEN=null,NB=[];
 const setBK=b=>{BK=b;if(SEEN)BK.forEach(x=>{if(x.status=='pending'&&!SEEN.has(x.id))NB.unshift(x.id)});SEEN=new Set([...(SEEN||[]),...BK.map(x=>x.id)]);NB=NB.filter(id=>BK.some(x=>x.id==id&&x.status=='pending'))};
 const waBtn=(x,c='')=>`<a class="btn wa sm ${c}" target=_blank rel=noopener href="${esc(waLink(x,'q'))}">${I('message-circle')} ${t('waAsk')}</a>`;
-const nbHtml=()=>{const a=NB.map(id=>BK.find(x=>x.id==id)).filter(Boolean);return a.slice(0,3).map(x=>`<div class=nbi><span class=nbt>${I('bell')} <b>${t('nbNew')}:</b> ${esc(x.name)} · ${esc(L=='ar'?x.sa:x.se)} · ${esc(x.date)} ${esc(x.time)}</span>${waBtn(x)}<button class=ib aria-label="${t('closeBtn')}" data-click=nbx data-a="${esc(JSON.stringify([x.id]))}">${I('x')}</button></div>`).join('')+(a.length>3?`<button class="btn sm o" type=button data-click=c3>+${a.length-3} ${t('nbMore')}</button>`:'')};
+/* Services booked together in one request are separate rows (client_ref, client_ref-2, ...). Group them so the cashier gets ONE strip and ONE WhatsApp message with every time slot.
+   Key = client_ref without its -2/-3/-4 suffix; rows without a client_ref fall back to same phone + day + name. */
+const grpKey=x=>x.client_ref?String(x.client_ref).replace(/-[2-4]$/,''):x.phone+'|'+x.date+'|'+x.name;
+const nbGroups=()=>{const m=new Map();NB.map(id=>BK.find(x=>x.id==id)).filter(Boolean).forEach(x=>{const k=grpKey(x);m.has(k)||m.set(k,[]);m.get(k).push(x)});return[...m.values()].map(l=>l.sort((a,b)=>(a.start_min||0)-(b.start_min||0)||a.id-b.id))};
+const nbHtml=()=>{const g=nbGroups();return g.slice(0,3).map(l=>{const x=l[0],sv=l.map(y=>`${esc(L=='ar'?y.sa:y.se)} <bdi dir=ltr>${esc(bkRange(y))}</bdi>`).join(' + '),href=l.length>1?waGrpLink(l):waLink(x,'q');return`<div class=nbi><span class=nbt>${I('bell')} <b>${t('nbNew')}:</b> ${esc(x.name)} · ${esc(x.date)} · ${sv}</span><a class="btn wa sm" target=_blank rel=noopener href="${esc(href)}">${I('message-circle')} ${t('waAsk')}</a><button class=ib aria-label="${t('closeBtn')}" data-click=nbx data-a="${esc(JSON.stringify(l.map(y=>y.id)))}">${I('x')}</button></div>`}).join('')+(g.length>3?`<button class="btn sm o" type=button data-click=c3>+${g.length-3} ${t('nbMore')}</button>`:'')};
 const ci=k=>{const c=CT.find(x=>x.key==k);return(c&&c.icon)||(SITE.categories||{})[k]||(k=='product'?'shopping-bag':'sparkles')};
 const src=s=>safeImg(s.img);
 async function load(){const[p,b,st]=await Promise.all([api('public'),api('bookings?'+bkQuery(BKD)),api('staff').catch(()=>[])]);SV=p.services;CT=p.categories||[];BR=p.branches;setBK(b);STF=st;sfl()}
@@ -79,4 +83,4 @@ H.c17=function(event,A){mkBook()};/* onclick */
 H.c18=function(event,A){chSt(A[0],this)};/* onchange */
 H.c19=function(event,A){payBk(A[0])};/* onclick */
 H.c20=function(event,A){BKID=0;C={};render()};/* onclick */
-H.nbx=function(event,A){NB=NB.filter(i=>i!=A[0]);render()};/* dismiss one strip row */
+H.nbx=function(event,A){NB=NB.filter(i=>!A.includes(i));render()};/* dismiss one strip row */
