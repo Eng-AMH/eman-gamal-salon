@@ -5,7 +5,7 @@
 - Reviews section is hidden until real reviews are added to RV in public/index.html.
 - Receipt shows no tax data; check e-invoicing/tax duties with an accountant.
 - Branch phone/address, opening hours/off day (POST /api/branches open_min, close_min, off_day).
-- Privacy/terms pages are drafts: review with a lawyer (Egypt PDPL 151/2020), fill the cancellation policy in terms.html.
+- Privacy/terms pages are drafts: review with a lawyer (Egypt PDPL 151/2020), write the cancellation policy yourself in Admin > Settings > Booking terms (no file edit needed).
 - For local SEO provide: domain, branch addresses/phones/hours/map links, social links, then JSON-LD (BeautySalon), sitemap.xml and canonical can be added.
 - Duplicate translation keys (skin, all, hair, nails, makeup, ...): decide the intended Arabic/English label for filters vs headings.
 - Z-report is a printout of the system's own records for the day (cash/card/void). It is not a cash-drawer count and not a tax report.

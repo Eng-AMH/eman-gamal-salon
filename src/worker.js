@@ -235,6 +235,19 @@ const cairo = (d = new Date()) => {
   );
   return { date: `${p.year}-${p.month}-${p.day}`, min: (+p.hour % 24) * 60 + +p.minute };
 };
+// pending-booking expiry: a pending booking is cancelled once the appointment is closer than `hrs` hours
+// (0 = never), but never sooner than PEND_GRACE after it was made, so the cashier always gets time to confirm it.
+const PEND_GRACE = 36e5;
+const pendExpire = (db, hrs, now = Date.now()) => {
+  if (!(hrs > 0)) return null;
+  const lim = cairo(new Date(now + hrs * 36e5));
+  return db
+    .prepare(
+      "update bookings set status='cancelled',status_by=null,status_at=? where status='pending' and created<=? and (date<? or (date=? and start_min<=?))",
+    )
+    .bind(now, now - PEND_GRACE, lim.date, lim.date, lim.min)
+    .run();
+};
 const isDate = (s) =>
   typeof s == "string" &&
   /^\d{4}-\d{2}-\d{2}$/.test(s) &&
@@ -342,12 +355,8 @@ export default {
         )
           .bind(Math.floor(n / 6e5) - 200, Math.floor(n / 864e5) - 3)
           .run();
-        const ph = await env.DB.prepare("select v from cfg where k='s.pend_h'").first(),
-          phh = ph ? +ph.v : 24;
-        if (phh > 0)
-          await env.DB.prepare("update bookings set status='cancelled',status_at=? where status='pending' and created<?")
-            .bind(n, n - phh * 36e5)
-            .run();
+        const pb = await env.DB.prepare("select v from cfg where k='s.pend_b'").first();
+        await pendExpire(env.DB, pb ? +pb.v : 3, n);
         const rt = await env.DB.prepare("select v from cfg where k='s.retain'").first(),
           rm = rt ? +rt.v : 0;
         if (rm > 0) {
@@ -502,27 +511,18 @@ SELECT 1 FROM pts,cur WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FRO
   const CAP_SK = `NOT EXISTS(WITH cur AS(SELECT branch_id bi,date dt,station st,start_min s,end_min e,COALESCE(staff_need,1) n FROM bookings WHERE id=?4),pts(p) AS(SELECT s FROM cur UNION SELECT x.start_min FROM bookings x,cur WHERE x.branch_id=cur.bi AND x.date=cur.dt AND x.station=cur.st AND x.id!=?4 AND x.status NOT IN('cancelled','no_show') AND x.start_min>cur.s AND x.start_min<cur.e)
 SELECT 1 FROM pts,cur WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bookings b WHERE b.branch_id=cur.bi AND b.date=cur.dt AND b.station=cur.st AND b.id!=?4 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)+cur.n>(SELECT COUNT(*) FROM staff WHERE branch_id=cur.bi AND active=1 AND instr(','||COALESCE(skills,'')||',',','||cur.st||',')>0))`;
   const CAP = `(${CAP_ST} AND ${CAP_STAFF} AND ${CAP_SK})`;
-  const POLD = { lead: 60, maxdays: 60, cancel_h: 4, auto: 0, retain: 0, pend_h: 24, ph_max: 6, rush: "[]" },
-    NUMK = ["lead", "maxdays", "cancel_h", "auto", "retain", "pend_h", "ph_max"];
+  const POLD = { lead: 60, maxdays: 60, cancel_h: 4, auto: 0, retain: 0, pend_b: 3, ph_max: 6, rush: "[]" },
+    NUMK = ["lead", "maxdays", "cancel_h", "auto", "retain", "pend_b", "ph_max"];
   const gp = async () => {
-    const o = { ...POLD, wa: "", insta: "", fb: "" };
+    const o = { ...POLD, wa: "", insta: "", fb: "", terms_ar: "", terms_en: "" };
     for (const x of await all("select k,v from cfg where k like 's.%'")) {
       const k = x.k.slice(2);
       o[k] = NUMK.includes(k) ? +x.v : x.v;
     }
     return o;
   };
-  // a pending booking holds a place only for `pend_h` hours (0 = forever); stale ones are cancelled by the system
-  const expirePending = (pl) =>
-    pl.pend_h > 0
-      ? q(
-          "update bookings set status='cancelled',status_at=? where status='pending' and created<?",
-          Date.now(),
-          Date.now() - pl.pend_h * 36e5,
-        )
-          .run()
-          .catch(() => {})
-      : null;
+  // a pending booking is cancelled by the system when its appointment is within `pend_b` hours (0 = never)
+  const expirePending = (pl) => Promise.resolve(pendExpire(env.DB, pl.pend_b)).catch(() => {});
   // future days where bookings would need more staff than the given active staff can cover.
   // `stf` = the staff list that WOULD remain ([{skills}]): checks the total and every station separately.
   const overload = async (branch, stf) => {
@@ -544,11 +544,12 @@ SELECT 1 FROM pts,cur WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FRO
       )
       .sort();
   };
-  const insBook = (bid, sid, code, date, time, sm, em, name, ph, ref, sv, cr, st, note, need = 1, rsv = 0) =>
+  const insBook = (bid, sid, code, date, time, sm, em, name, ph, ref, sv, cr, st, note, need = 1, rsv = 0, dup = null) =>
     q(
       `INSERT INTO bookings(branch_id,service_id,station,date,time,start_min,end_min,name,phone,status,ref,created,svc_ar,svc_en,price,client_ref,note,staff_need)
 SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?16,?10,?11,?12,?13,?14,?15,?17,?18
 WHERE COALESCE((SELECT seats FROM stations WHERE branch_id=?1 AND code=?3),0)>0
+AND(?20 IS NULL OR NOT EXISTS(SELECT 1 FROM bookings d WHERE d.phone=?20 AND d.date=?4 AND d.status IN('pending','confirmed') AND d.start_min<?7 AND d.end_min>?6))
 AND NOT EXISTS(WITH pts(p) AS(SELECT ?6 UNION SELECT start_min FROM bookings WHERE branch_id=?1 AND date=?4 AND station=?3 AND status NOT IN('cancelled','no_show') AND start_min>?6 AND start_min<?7)
 SELECT 1 FROM pts WHERE(SELECT COUNT(*) FROM bookings b WHERE b.branch_id=?1 AND b.date=?4 AND b.station=?3 AND b.status NOT IN('cancelled','no_show') AND b.start_min<=pts.p AND pts.p<b.end_min)>=(SELECT seats FROM stations WHERE branch_id=?1 AND code=?3))
 AND NOT EXISTS(WITH pts(p) AS(SELECT ?6 UNION SELECT start_min FROM bookings WHERE branch_id=?1 AND date=?4 AND status NOT IN('cancelled','no_show') AND start_min>?6 AND start_min<?7)
@@ -574,6 +575,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       note,
       need,
       rsv,
+      dup,
     ).run();
   const nU = async () => (await one("select count(*) n from users")).n;
   const sc = me && me.role == "admin" ? 0 : (me && me.branch) || -1;
@@ -616,6 +618,10 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         };
       });
   };
+  if (k == "GET /api/terms") {
+    const pl = await gp();
+    return J({ ar: pl.terms_ar || "", en: pl.terms_en || "" }, 200, { "cache-control": "public, max-age=60" });
+  }
   if (k == "GET /api/public") {
     const pls = await gp();
     return J(
@@ -853,13 +859,24 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       null,
       sv.staff_need || 1,
       +br.walkin_staff || 0,
+      ph,
       );
     } catch (e) {
       const d = cr && (await one("select ref from bookings where client_ref=?", cr));
       if (d) return J({ ok: 1, ref: d.ref });
       throw e;
     }
-    if (x.meta.changes != 1) return J({ error: "full" }, 409);
+    if (x.meta.changes != 1) {
+      // refused: was it because this same phone already holds a pending/confirmed booking that overlaps this time?
+      const dp = await one(
+        "select ref from bookings where phone=? and date=? and status in('pending','confirmed') and start_min<? and end_min>? limit 1",
+        ph,
+        date,
+        em,
+        sm,
+      );
+      return J(dp ? { error: "dup", ref: dp.ref } : { error: "full" }, 409);
+    }
     await rlw("book:ph:" + ph, 864e5, pl.ph_max).catch(() => {});
     return J({ ok: 1, ref });
   }
@@ -909,7 +926,18 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
             );
           o.push({ t: hhmm(m), free: left > 0 ? 1 : 0, left, cap: ec });
         }
-    return J(o, 200, { "cache-control": "no-store" });
+    // `why=1` -> { slots, why }: tells the client WHY the list is empty (closed day, weekly day off, past, too far, too late today, all full)
+    if (g.get("why") != "1") return J(o, 200, { "cache-control": "no-store" });
+    let why = null;
+    if (!o.length || o.every((x) => !x.free)) {
+      if (date < cz.date) why = "past";
+      else if (date > addDays(cz.date, pl.maxdays)) why = "far";
+      else if (cl) why = "closed";
+      else if (br.off_day != null && new Date(date + "T00:00:00Z").getUTCDay() == br.off_day) why = "off";
+      else if (o.length) why = "full";
+      else why = date == cz.date ? "late" : "none";
+    }
+    return J({ slots: o, why }, 200, { "cache-control": "no-store" });
   }
   if (k == "GET /api/stations") {
     need("admin");
@@ -991,7 +1019,10 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       const l = "%" + qs.replace(/[%_]/g, "") + "%";
       a.push(l, l, l);
     }
-    if (+g.get("before") > 0) {
+    // cashier list: skip=cancelled hides cancelled ones; order=appt sorts by appointment (date, time) instead of newest-created
+    if (g.get("skip") == "cancelled") w.push("b.status!='cancelled'");
+    const appt = g.get("order") == "appt";
+    if (!appt && +g.get("before") > 0) {
       w.push("b.id<?");
       a.push(+g.get("before"));
     }
@@ -1000,7 +1031,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       await all(
         "select b.*,coalesce(s.name_ar,b.svc_ar) sa,coalesce(s.name_en,b.svc_en) se from bookings b left join services s on s.id=b.service_id" +
           (w.length ? " where " + w.join(" and ") : "") +
-          " order by b.id desc limit " +
+          (appt ? " order by b.date,b.time,b.id limit " : " order by b.id desc limit ") +
           lim,
         ...a,
       ),
@@ -1021,7 +1052,8 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     }
     if (await one("select 1 x from bookings where id=? and (?=0 or branch_id=?)", +B.id, sc || 0, sc || 0)) {
       const paid = await one("select 1 x from orders where booking_id=? and status='paid'", +B.id);
-      if ((B.status == "done") != !!paid) throw new Error("409");
+      if (paid && B.status != "done") return J({ error: "paid" }, 409);
+      if (!paid && B.status == "done") throw new Error("409");
     }
     const x = await q(
       `update bookings set status=?1,status_by=?2,status_at=?3 where id=?4 and (?5=0 or (branch_id=?5 and status in('pending','confirmed'))) and (status not in('cancelled','no_show') or ?1 in('cancelled','no_show') or ${CAP})`,
@@ -1504,7 +1536,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       cancel_h: n(B.cancel_h, 0, 168),
       auto: n(B.auto ? 1 : 0, 0, 1),
       retain: n(B.retain || 0, 0, 120),
-      pend_h: n(B.pend_h ?? 24, 0, 168),
+      pend_b: n(B.pend_b ?? 3, 0, 72),
       ph_max: n(B.ph_max ?? 6, 1, 30),
       insta: u2(B.insta),
       fb: u2(B.fb),
@@ -1515,6 +1547,13 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
           })()
         : "",
     };
+    // booking terms page text, written by the admin (plain text, shown by /terms through GET /api/terms)
+    for (const tk of ["terms_ar", "terms_en"])
+      if (B[tk] !== undefined) {
+        const tv = String(B[tk]).replace(/\r/g, "").trim();
+        if (tv.length > 6000) throw new Error("400");
+        o[tk] = tv;
+      }
     if (B.rush !== undefined) {
       if (!Array.isArray(B.rush) || B.rush.length > 6) throw new Error("400");
       const hm = (v) => (/^([01]\d|2[0-3]):(00|30)$/.test(String(v)) ? mm(String(v)) : NaN);
@@ -1534,7 +1573,8 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         "s." + k2,
         String(v),
       ).run();
-    await aud("settings.save", "cfg", "s", o);
+    const { terms_ar: ta, terms_en: te, ...oa } = o;
+    await aud("settings.save", "cfg", "s", { ...oa, ...(ta !== undefined || te !== undefined ? { terms: "changed" } : {}) });
     return J({ ok: 1 });
   }
   if (k == "POST /api/bookings/manual") {
@@ -1570,7 +1610,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       cz = cairo(),
       cl = await one("select 1 x from closures where branch_id=? and date=?", br0, date),
       pl = { ...(await gp()), lead: 0 };
-    if (!dayOK(br, date, sm, cz.date, cl, pl) || !slotOK(br, mins, date, sm, cz.date, cz.min, pl))
+    if (!dayOK(br, date, sm, cz.date, cl, pl) || !slotOK(br, mins, date, sm, cz.date, cz.min, pl, sv))
       throw new Error("400");
     const ref = mkref(),
       x = await insBook(
@@ -1623,6 +1663,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       branch_en: b.bn_e,
       bphone: b.bphone,
       can_cancel: false,
+      auto_cancel: b.status == "cancelled" && b.status_by == null ? 1 : 0,
       cancel_h: pl.cancel_h,
     });
   }
@@ -1899,6 +1940,74 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     need("admin");
     return J({ error: "no_delete" }, 403);
   }
+  // ---- closure days (holidays / Eid / maintenance): the booking engine already reads `closures`, these routes manage it ----
+  // branch_id = a branch id, or "all" (expanded to one row per branch, so the booking checks stay a simple lookup)
+  const clTarget = async (v) => {
+    const brs = (await all("select id from branches")).map((b) => b.id);
+    if (v === "all") return brs;
+    const n = +v;
+    if (!Number.isInteger(n) || !brs.includes(n)) throw new Error("400");
+    return [n];
+  };
+  const clRange = (from, to, lo, max = 120) => {
+    to = to == null || to === "" ? from : to;
+    if (!isDate(from) || !isDate(to) || to < from || from < lo) throw new Error("400");
+    const days = [];
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      days.push(d);
+      if (days.length > max) throw new Error("400"); // adding: at most ~4 months in one go
+    }
+    return { from, to, days };
+  };
+  if (k == "GET /api/closures") {
+    need("admin");
+    return J(
+      await all(
+        "select branch_id,date,reason from closures where date>=? order by date,branch_id",
+        cairo().date,
+      ),
+    );
+  }
+  if (k == "POST /api/closures") {
+    need("admin");
+    const ids = await clTarget(B.branch_id),
+      { from, to, days } = clRange(B.from ?? B.date, B.to, cairo().date),
+      reason = cleanName(B.reason).slice(0, 100);
+    // bookings already taken on those days are NOT touched: the admin must see them and decide (cancel / call the client)
+    const marks = ids.map(() => "?").join(","),
+      hit = await all(
+        `select id,branch_id,date,time,name,phone,svc_ar,status from bookings where status in('pending','confirmed') and date between ? and ? and branch_id in(${marks}) order by date,time,id`,
+        from,
+        to,
+        ...ids,
+      );
+    if (hit.length && B.confirm !== true)
+      return J({ error: "has_bookings", count: hit.length, bookings: hit.slice(0, 50) }, 409);
+    await env.DB.batch(
+      ids.flatMap((b) =>
+        days.map((d) =>
+          q(
+            "insert into closures(branch_id,date,reason) values(?,?,?) on conflict(branch_id,date) do update set reason=excluded.reason",
+            b,
+            d,
+            reason,
+          ),
+        ),
+      ),
+    );
+    aud("closure.add", "closures", ids.join(","), { from, to, reason, bookings: hit.length });
+    return J({ ok: 1, days: days.length, bookings: hit.length });
+  }
+  if (k == "DELETE /api/closures") {
+    need("admin");
+    const g = u.searchParams,
+      ids = await clTarget(g.get("branch_id")),
+      { from, to } = clRange(g.get("from"), g.get("to"), "0000-01-01", 3700),
+      marks = ids.map(() => "?").join(",");
+    await q(`delete from closures where branch_id in(${marks}) and date between ? and ?`, ...ids, from, to).run();
+    aud("closure.del", "closures", ids.join(","), { from, to });
+    return J({ ok: 1 });
+  }
   if (k == "GET /api/users") {
     need("admin");
     return J({
@@ -1976,7 +2085,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       customers: (await one("select count(distinct phone) n from bookings where phone!=''")).n,
       month: (
         await one(
-          "select count(*) n from bookings where date>=? and date<=? and status!='cancelled'",
+          "select count(*) n from bookings where date>=? and date<=? and status in('confirmed','done')",
           cairo().date.slice(0, 8) + "01",
           cairo().date.slice(0, 8) + "31",
         )
@@ -2005,13 +2114,19 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       fr = isDate(g.get("from")) ? g.get("from") : addDays(to, -29),
       pd = "coalesce(status,'paid')='paid' and day>=? and day<=?";
     const top = {};
-    for (const o of await all("select items from orders where " + pd + " limit 5000", fr, to))
-      for (const i of JSON.parse(o.items)) {
+    // revenue per service is NET of the invoice discount: each line gets its share of the order total
+    // (so the services add up to the real income and never exceed it)
+    for (const o of await all("select items,total from orders where " + pd + " limit 5000", fr, to)) {
+      const its = JSON.parse(o.items),
+        gross = its.reduce((a, i) => a + i.n * i.p, 0),
+        f = gross > 0 && o.total != null ? o.total / gross : 1;
+      for (const i of its) {
         const k2 = i.a + "|" + i.e;
         top[k2] = top[k2] || { a: i.a, e: i.e, n: 0, rev: 0 };
         top[k2].n += i.n;
-        top[k2].rev += i.n * i.p;
+        top[k2].rev += i.n * i.p * f;
       }
+    }
     const bs = await all(
         "select status,count(*) n from bookings where date>=? and date<=? group by status",
         fr,
@@ -2070,6 +2185,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         to,
       ),
       top: Object.values(top)
+        .map((x) => ({ ...x, rev: Math.round(x.rev * 100) / 100 }))
         .sort((x, y) => y.rev - x.rev)
         .slice(0, 10),
       bookings: bs,

@@ -1,4 +1,4 @@
-# Eman Gamal Beauty Salon (v5.14) - Cloudflare Workers + D1
+# Eman Gamal Beauty Salon (v5.16) - Cloudflare Workers + D1
 
 Booking site (`/`), booking lookup/cancel (`/b`), cashier (`/cashier`, installable), admin (`/admin`).
 Vanilla JS, no framework. Runs on the Cloudflare free plan (Workers + D1).
@@ -49,7 +49,7 @@ After deploying: open the site once, then run `migrations/0008_group_menu.sql` (
 
 ## Notes
 - The Khallab font is licensed for this site only. Never share this project/zip. Licenses: `docs/FONT-LICENSES.txt` (the font file itself must stay in `public/fonts/` to be served).
-- Privacy and terms pages are drafts: have them reviewed by a lawyer.
+- Privacy page is a draft: have it reviewed by a lawyer. The terms text is written in Admin > Settings > Booking terms.
 - Files: `CHANGELOG.md` (what changed), `DEPLOY_STEPS.md`, `OWNER_TODO.md` (data you still need to provide).
 - Brand: the source logo is `brand/Asset_1.png` (not published). `python3 scripts/build-brand-assets.py` regenerates the favicon, app icons and `og-image.png` from it. The home page (`/`) is served through the worker so that `og:image`/`og:url` become absolute URLs.
 

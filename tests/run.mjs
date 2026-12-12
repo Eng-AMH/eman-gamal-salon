@@ -141,7 +141,7 @@ r = await api("POST", "/api/orders", { branch_id: bid, booking_id: bkA, items: [
 const linkedOrder = r.j.id;
 ok((await env.DB.prepare("select status from bookings where id=?").bind(bkA).first()).status === "done", "booking becomes done after payment");
 r = await api("POST", "/api/orders", { branch_id: bid, booking_id: bkA, items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "lnk-aaaaaaaa-2" }); ok(r.s === 409, "booking cannot be paid twice", r.s);
-r = await api("PATCH", "/api/bookings", { id: bkA, status: "cancelled" }); ok(r.s === 409, "paid booking cannot be cancelled", r.s);
+r = await api("PATCH", "/api/bookings", { id: bkA, status: "cancelled" }); ok(r.s === 409, "paid booking cannot be cancelled", r.s); ok(r.j && r.j.error === "paid", "paid booking: clear `paid` error", JSON.stringify(r.j));
 r = await api("POST", "/api/orders/void", { id: linkedOrder, reason: "link test" }); ok(r.s === 200, "void linked order", r.s);
 ok((await env.DB.prepare("select status from bookings where id=?").bind(bkA).first()).status === "confirmed", "voiding the invoice reopens the booking");
 r = await api("POST", "/api/orders", { branch_id: bid, booking_id: bkA, items: [{ id: cut.id, qty: 1 }], method: "cash", client_ref: "lnk-aaaaaaaa-3" }); ok(r.s === 200, "booking can be paid again after void", r.s);
@@ -239,15 +239,15 @@ r = await api("POST", "/api/branches", { id: 2, name_ar: "فرع كفر سعد",
     const dd2 = (() => { for (let n = 17; n <= 30; n++) return dayN(n); })();
     sl = await slotsOn(B2, cutSv.id, dd2); const f2 = Array.isArray(sl) && sl.find((x) => x.free > 0);
     if (f2) {
-      r = await setCfg({ pend_h: 1, ph_max: 1 }); ok(r.s === 200, "settings: pending hold + phone limit saved", JSON.stringify(r.j));
+      r = await setCfg({ pend_b: 0, ph_max: 1 }); ok(r.s === 200, "settings: pending auto-cancel off + phone limit saved", JSON.stringify(r.j));
       r = await bookOn(cutSv, dd2, f2.t, 7); ok(r.s === 200, "booking pending", JSON.stringify(r.j));
       const refP = r.j.ref;
       r = await bookOn(cutSv, dd2, f2.t, 7, "12.12.12.77"); ok(r.s === 200 || r.s === 429, "same phone again handled", r.s);
       r = await api("POST", "/api/book", { branch_id: B2, service_id: cutSv.id, date: dd2, time: f2.t, name: "V513 phone", phone: "01099910007", consent: true, client_ref: "v513-phone-bbbbbbbb" }, { nocookie: true, ip: "12.12.12.78" }); ok(r.s === 429, "per-phone daily limit honours the setting (1)", r.s);
       await env.DB.prepare("update bookings set created=? where ref=?").bind(Date.now() - 2 * 36e5, refP).run();
       await slotsOn(B2, cutSv.id, dd2);
-      ok((await env.DB.prepare("select status from bookings where ref=?").bind(refP).first()).status === "cancelled", "stale pending booking auto-cancelled after the hold");
-      await setCfg({ pend_h: 24, ph_max: 6 });
+      ok((await env.DB.prepare("select status from bookings where ref=?").bind(refP).first()).status === "pending", "pending booking for a far-off day is NOT auto-cancelled by age");
+      await setCfg({ pend_b: 3, ph_max: 6 });
     }
   }
   // several staff on one invoice: sales split equally in the report
@@ -277,6 +277,8 @@ let dup = false; try { await env.DB.prepare("insert into orders(branch_id,receip
   for (const s of ["cancelled", "no_show", "pending"]) { r = await api("PATCH", "/api/bookings", { id: pid, status: s }); ok(r.s === 403, "cashier cannot set " + s, r.s); }
   r = await api("PATCH", "/api/bookings", { id: pid, status: "confirmed" }); ok(r.s === 200, "cashier accepts pending", r.s);
   r = await api("POST", "/api/services", { id: svc.id, price: 1 }); ok(r.s === 403, "cashier cannot edit price", r.s);
+  r = await api("POST", "/api/orders", { items: [{ id: cut.id, qty: 1, price: 1, p: 1 }], price: 1, total: 1, method: "cash", client_ref: "tamper-aaaa-1" }); ok(r.s === 200 && r.j.items[0].p === cut.price && r.j.total === cut.price, "cashier cannot set a price (client price ignored)", JSON.stringify(r.j));
+  r = await api("DELETE", "/api/services?id=" + svc.id); ok(r.s === 403, "cashier cannot delete/hide a service", r.s);
   r = await api("GET", "/api/mybooking?ref=PERM0001&p4=0000"); ok(r.s === 200 && r.j.can_cancel === false, "customer cannot cancel (flag)", JSON.stringify(r.j));
   r = await api("POST", "/api/mybooking/cancel", { ref: "PERM0001", p4: "0000" }); ok(r.s === 403, "customer self-cancel refused", r.s);
   await login("admin", "Passw0rd!!x");

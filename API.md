@@ -13,8 +13,9 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 | Method | Path | Body / query | Success | Errors |
 |---|---|---|---|---|
 | GET | /public | – | `{branches[],services[] (active; a card with active stages has `group:1` and `stages:[{id,name_ar,name_en,price,mins}]`, each stage also appears as its own row with `parent_id`),categories[] (active: key,name_ar,name_en,icon,sort),settings:{wa,insta,fb,lead,maxdays,cancel_h}}` | – |
-| GET | /slots | `?branch&service&date` | `[{t:"12:00",free:1\|0}]` | 400 |
-| POST | /book | `{branch_id,service_id,date,time,name,phone,consent:true,client_ref?,hp?}` | `{ok:1,ref}` (same `client_ref` → same `ref`) | 400 invalid/no consent/honeypot; 409 `full` (slot taken or number blocked); 429 (20/10min per IP, per-phone daily limit (setting `ph_max`, default 6) successful bookings/day per phone) |
+| GET | /terms | - | `{ar,en}` the booking terms text written by the admin (public, cached 60s; empty = the Terms page shows a short generic text) | - |
+| GET | /slots | `?branch&service&date[&why=1]` | `[{t:"12:00",free:1\|0}]`; with `why=1`: `{slots:[...],why:null\|past\|far\|closed\|off\|late\|none\|full}` (why explains an empty/full day) | 400 |
+| POST | /book | `{branch_id,service_id,date,time,name,phone,consent:true,client_ref?,hp?}` | `{ok:1,ref}` (same `client_ref` → same `ref`) | 400 invalid/no consent/honeypot; 409 `full` (slot taken or number blocked); 409 `{error:"dup",ref}` (the same phone already has a pending/confirmed booking overlapping that time, on any branch - the cashier/admin manual booking is not affected); 429 (20/10min per IP, per-phone daily limit (setting `ph_max`, default 6) successful bookings/day per phone) |
 | GET | /mybooking | `?ref&p4` (last 4 phone digits) | `{ref,date,time,status,svc_ar,svc_en,branch_ar,branch_en,bphone,can_cancel,cancel_h}` | 404 on any mismatch; 429 |
 | POST | /mybooking/cancel | `{ref,p4}` | – | **disabled: 403** (only admin cancels); 404 on wrong ref/p4. `GET /mybooking` always returns `can_cancel:false` |
 | GET | /img/:id | – | image bytes (jpeg/png/webp) | 404 |
@@ -30,12 +31,12 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 | GET | /pending | – | `{pending,last}` (heartbeat for shifts) | 401 |
 
 **Categories (`cat`):** nails, makeup, hair, skin, wax, spa (massage), **bath (Moroccan bath, new)**, product. Added by `migrations/0007_bath_category.sql` (no data deleted).\n\n## Bookings (admin; cashier = own branch only)
-**Permissions:** cancel / no_show / reopen are admin only. A cashier may only send `status:"confirmed"` for a pending (or already confirmed) booking of its branch, anything else = 403. Service prices (`POST/DELETE /services`) are admin only.
+**Permissions:** cancel / no_show / reopen are admin only (Admin > Bookings has a Cancel button per booking). Changing a paid booking returns 409 `{error:"paid"}` (void the invoice first). A cashier may only send `status:"confirmed"` for a pending (or already confirmed) booking of its branch, anything else = 403. Service prices (`POST/DELETE /services`) are admin only.
 | Method | Path | Body / query | Success | Errors |
 |---|---|---|---|---|
-| GET | /bookings | `?status&from&to&q&before&limit(<=200)&branch(admin)` | `[booking+sa,se]` newest first | 401 |
+| GET | /bookings | `?status&from&to&q&before&limit(<=200)&branch(admin)&skip=cancelled&order=appt` | `[booking+sa,se]` newest first by default. `skip=cancelled` hides cancelled ones; `order=appt` sorts by appointment (date, time) ascending and ignores `before`. The cashier screen uses `from=<today>&order=appt&skip=cancelled` (+ `to` for one day, `q` for search). A cashier always gets only their own branch. | 401 |
 | PATCH | /bookings | `{id,status}` status ∈ pending\|confirmed\|done\|cancelled\|no_show. **`done` only exists through paying the booking (409 otherwise); a paid booking cannot be changed (409) until the invoice is voided** | `{ok:1}` | 404 not found / other branch; **409 if moving a cancelled/no_show booking back to an active status would exceed the station's seats** |
-| POST | /bookings/manual | `{branch_id(admin),service_id,date,time,name,phone,note?}` | `{ok:1,ref}` (status confirmed) | 400; 409 `full` |
+| POST | /bookings/manual | `{branch_id(admin),service_id,date,time,name,phone,note?}` | `{ok:1,ref}` (status confirmed) | 400 (incl. a time outside the service window, closed day, past time); 409 `full` |
 
 ## Orders / cashier (cashier, admin). Admin must pass `branch_id` (body) or `?branch=`
 | Method | Path | Body / query | Success | Errors |
@@ -50,7 +51,7 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 ## Admin only
 | Method | Path | Body | Notes / errors |
 |---|---|---|---|
-| GET/POST | /settings | `{lead 0-1440,maxdays 1-365,cancel_h 0-168,auto 0\|1,retain 0-120,pend_h 0-168 (hours a pending booking holds its place, default 24, 0 = forever),ph_max 1-30 (bookings per phone per day, default 6),insta,fb (https only),wa}`; GET also returns `ws:{branchId:walkin_staff}` | 400 on out-of-range |
+| GET/POST | /settings | `{lead 0-1440,maxdays 1-365,cancel_h 0-168 (admin-only warning when cancelling a booking closer than this many hours; customers cannot cancel),auto 0\|1,retain 0-120,pend_b 0-72 (a pending booking is auto-cancelled when its appointment is closer than this many hours, default 3, 0 = never; never within 1 hour of being made),ph_max 1-30 (bookings per phone per day, default 6),terms_ar/terms_en (booking terms text, plain text, max 6000 chars each; omit to keep),insta,fb (https only),wa}`; GET also returns `ws:{branchId:walkin_staff}` | 400 on out-of-range |
 | GET | /services | – | all rows |
 | POST | /services | `{id?,cat,station,name_ar,name_en,price 0..1e6,mins int 0..600,staff_need 1..3 (staff working on one session at once, default 1),img,active,stages?}` | `cat` = a key of `/categories` (400 if unknown). `station` must exist; if omitted the category's station is used (ignored for product); `img` = `/img/<file>.jpg\|png\|webp` or an uploaded image id; 400 otherwise; 404 unknown `id`. **Stages (v5.15):** `stages:[{id?,name_ar,name_en?,price 0..1e6,mins? int 0..600}]`, max 12, not for products. Omitted = stages untouched, `[]` = remove all, a stage without `id` is created, one with `id` is updated (must belong to this service, else 400), one left out is hidden. A stage cannot be edited directly (400). A service with active stages cannot be booked/sold itself (400 on `/slots`, `/book`, manual booking, `/orders`); its stages can. Response `{ok:1,id}` |
 | DELETE | /services?id | – | soft delete (`active=0`); the stages of a hidden card are hidden too |
@@ -60,6 +61,9 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 | GET/POST/DELETE | /stations | POST `{code?,name_ar,name_en,seats:{<branch_id>:n}}` | **New:** `code` ^[a-z0-9_]{1,30}$, names required (<=60), seats 0..50 per branch; DELETE `?code` → 409 if an active service uses it |
 | POST | /branches | `{id,name_ar,name_en,phone,address,open_min,close_min,off_day,map_url(https),walkin_staff 0..20 (staff kept free for walk-ins; only online booking respects it)}` | rename/edit only: adding → 403 `no_add`; names required (<=80), open_min/close_min 0..1440 with open < close, off_day 0..6; empty hours keep the old value; 400 otherwise |
 | DELETE | /branches | – | disabled: always 403 `no_delete` |
+| GET | /closures | admin | `[{branch_id,date,reason}]` from today on | 401/403 |
+| POST | /closures | admin `{branch_id: <id>\|"all", from (or date), to?, reason?(<=100), confirm?}` | `{ok,days,bookings}`. One row per branch per day ("all" = every branch). `from` must be today or later, `to>=from`, max 120 days per call; re-adding a day updates its reason. If pending/confirmed bookings exist in the range and `confirm` is not `true` → **409** `{error:"has_bookings",count,bookings[<=50]}` and nothing is written. Existing bookings are never cancelled by this call. Online and manual booking and `/slots` refuse a closed day. Audited (`closure.add`). | 400 bad branch/date/range |
+| DELETE | /closures?branch_id=<id\|all>&from=&to? | admin | reopens the days (`closure.del` in the audit log) | 400 |
 | GET | /users | – | `{users[],shifts[]}` |
 | POST | /users | `{id?,username(^[\w.-]{3,40}$),name,password(>=10, required on create),role,branch_id,active}` | **New:** cashier needs an existing `branch_id`; admin gets `branch_id=null`; duplicate username → **409** (was 500); unknown `id` → 404; cannot deactivate/demote yourself (409); saving bumps `sv` = that user is logged out |
 | GET | /stats | `?r=7..90` | dashboard numbers |
@@ -91,6 +95,6 @@ Source of truth: `src/worker.js`. Written from the code; **not yet verified on s
 ## v5.13 notes
 - Capacity: a booking needs `staff_need` staff at once. Online booking sees `active staff - branch.walkin_staff`; manual bookings and re-activation use all active staff. `PATCH /bookings` re-activation over capacity -> 409 `cap_full`.
 - `POST /staff` that would leave future pending/confirmed bookings short of staff (deactivating or moving a branch) -> 409 `{error:"over",over:<days>,first:<date>}`; resend with `force:true` to confirm.
-- Pending bookings older than `pend_h` hours are cancelled by the system (checked on every booking/slots call and by the hourly cron).
+- Pending bookings are never auto-confirmed. A pending booking is cancelled by the system once its appointment is within `pend_b` hours (or already passed) and it was made over 1 hour ago (checked on every booking/slots call and by the hourly cron). `GET /api/mybooking` returns `auto_cancel:1` for these so the customer page can explain.
 
 - Skills (v5.14): capacity is checked per station too: `staff_need` of the bookings in a station at one time <= active staff of the branch whose `skills` contain that station. `POST /orders` refuses (400) a `staff_ids` entry whose skills match none of the invoice's services.
