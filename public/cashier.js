@@ -1,16 +1,17 @@
 
-let C={},SV=[],BR=[],BK=[],STF=[],tab=1,me,BID=0,BKID=0;
+let C={},SV=[],BR=[],BK=[],BKL=null,STF=[],tab=1,me,BID=0,BKID=0;
+let BKF={mode:'up',day:'',q:''};const BKD={mode:'up',day:'',q:''};
 const curBr=()=>me.role=='admin'?BID:me.branch_id;
 let CT=[];
 const ci=k=>{const c=CT.find(x=>x.key==k);return(c&&c.icon)||(SITE.categories||{})[k]||(k=='product'?'shopping-bag':'sparkles')};
 const src=s=>safeImg(s.img);
-async function load(){const[p,b,st]=await Promise.all([api('public'),api('bookings'),api('staff').catch(()=>[])]);SV=p.services;CT=p.categories||[];BR=p.branches;BK=b;STF=st;sfl()}
+async function load(){const[p,b,st]=await Promise.all([api('public'),api('bookings?'+bkQuery(BKD)),api('staff').catch(()=>[])]);SV=p.services;CT=p.categories||[];BR=p.branches;BK=b;STF=st;sfl()}
 const elig=()=>{const sts=[...new Set(cur().filter(s=>s.cat!='product').map(s=>s.station||s.cat))];return STF.filter(x=>x.branch_id==curBr()&&(!sts.length||(x.skills||'').split(',').some(c=>sts.includes(c))))};
 const sfl=()=>{const o=O(elig(),x=>`<option value=${+x.id}>${esc(x.name)}</option>`);[[sf,'staffPick'],[sf2,'staffMore'],[sf3,'staffMore']].forEach(([e,k])=>{const c=e.value;e.innerHTML=`<option value="">${t(k)}</option>`+o;e.value=c});sfs()};
 const sfs=()=>{if(!sf.value)sf2.value='';if(!sf2.value)sf3.value='';sf2.style.display=sf.value?'':'none';sf3.style.display=sf2.value?'':'none'};
 const sfv=()=>[sf.value,sf2.value,sf3.value].filter(Boolean);
 const dsc=()=>{const v=+dv.value||0,m=sum();if(v<=0)return 0;return dt.value=='pct'?Math.round(m*Math.min(v,100))/100:Math.min(m,v)};
-guard(['cashier','admin'],async u=>{me=u;await load();BID=u.role=='admin'?(BR[0]&&BR[0].id)||0:u.branch_id;if(u.role=='admin'){bsel.classList.remove('hide');bsel.innerHTML=O(BR,b=>`<option value=${b.id}>${nm(b)}</option>`);bsel.value=BID}else{dt.parentElement.classList.add('hide')}sfl();app.classList.remove('hide');applyLang();let LP;poll(async()=>{const p=await api('pending');notifyNew(p.pending);const k=p.pending+'/'+p.last;if(k!=LP){LP=k;await load();render()}},45000)});
+guard(['cashier','admin'],async u=>{me=u;await load();BID=u.role=='admin'?(BR[0]&&BR[0].id)||0:u.branch_id;if(u.role=='admin')await loadBK();if(u.role=='admin'){bsel.classList.remove('hide');bsel.innerHTML=O(BR,b=>`<option value=${b.id}>${nm(b)}</option>`);bsel.value=BID}else{dt.parentElement.classList.add('hide')}sfl();app.classList.remove('hide');applyLang();let LP;poll(async()=>{const p=await api('pending');notifyNew(p.pending);const k=p.pending+'/'+p.last;if(k!=LP){LP=k;await load();render()}},45000)});
 const cur=()=>SV.filter(s=>C[s.id]),sum=()=>cur().reduce((a,s)=>a+s.price*C[s.id],0);
 function render(){sfl();const b=BR.find(x=>x.id==(me.role=='admin'?BID:me.branch_id)),pend=BK.filter(x=>x.status=='pending').length;const lk=BKID&&BK.find(y=>y.id==BKID);if(BKID&&(!lk||!C[lk.service_id]))BKID=0;
 who.textContent=t(me.role=='admin'?'admin':'cashier')+' - '+me.name+(b&&me.role!='admin'?' ('+nm(b)+')':'');bz.innerHTML=I('receipt')+' '+t('zrep');bd.textContent=pend||'';bd.hidden=!pend;
@@ -21,8 +22,24 @@ items.innerHTML=(BKID&&lk?`<div class=row><b class=sp>${t('forBk')}: ${esc(lk.na
 tt.textContent=money(sum()-dsc());dt.options[0].text=t('discEgp');dt.options[1].text=t('discPct');dv.placeholder=t('discL');sf.options[0].text=t('staffPick');sf2.options[0].text=sf3.options[0].text=t('staffMore');sfs();pm.options[0].text=t('cash');pm.options[1].text=t('card');
 bc.innerHTML=I('trash-2')+' '+t('clear');bp.innerHTML=I('printer')+' '+t('print');bpay.innerHTML=I('credit-card')+' '+t('pay')}
 const mkBook=()=>manualModal({branch:me.role=='admin'?BID:me.branch_id,services:SV,done:async()=>{await load();showBK()}});
-const showBK=()=>modal(`<button class=btn data-click=c17>${I('plus')} ${t('manualBk')}</button><table>${O(BK,x=>`<tr><td>${esc(x.date)} ${esc(x.time)}</td><td>${esc(x.name)}<br>${esc(x.phone)}${x.note?`<br><small>${esc(x.note)}</small>`:''}</td><td>${esc(L=='ar'?x.sa:x.se)}</td><td><select aria-label="${t('cstat')}" data-change=c18 data-a="${esc(JSON.stringify([x.id]))}">${O(['pending','confirmed',...(x.status=='done'?['done']:[]),'cancelled','no_show'],s=>`<option value=${s} ${s==x.status?'selected':''}>${t(s)}</option>`)}</select>${['pending','confirmed'].includes(x.status)&&x.date<=cairoDay(0)?`<br><button class="btn sm" data-click=c19 data-a="${esc(JSON.stringify([x.id]))}">${I('credit-card')} ${t('payBk')}</button>`:''}</td></tr>`)}</table>`);
-const payBk=id=>{const x=BK.find(y=>y.id==id);if(!x)return;const s=SV.find(y=>y.id==x.service_id&&y.cat!='product');if(!s){toast(t('bkSvcGone'),'err');return}C={};C[s.id]=1;BKID=x.id;closeM();render()};
+/* Booking status control. Admin (on this screen): all statuses. Cashier: may only confirm a pending booking (server rule); never cancel / no-show / reopen. */
+const bkSt=x=>{const opt=ss=>O(ss,s=>`<option value=${s} ${s==x.status?'selected':''}>${t(s)}</option>`),a=`data-change=c18 data-a="${esc(JSON.stringify([x.id]))}"`;
+if(me.role=='admin')return `<select aria-label="${t('cstat')}" ${a}>${opt(['pending','confirmed',...(x.status=='done'?['done']:[]),'cancelled','no_show'])}</select>`;
+return x.status=='pending'?`<select aria-label="${t('cstat')}" ${a}>${opt(['pending','confirmed'])}</select>`:`<span class="pill ${esc(x.status)}">${t(x.status)}</span>`};
+/* Cashier bookings: today + upcoming only (never past), cancelled hidden, sorted by appointment time. Filters: all upcoming / today / one day / search. */
+const bkQuery=f=>{const p=new URLSearchParams({order:'appt',skip:'cancelled',from:cairoDay(0)});if(me&&me.role=='admin'&&BID)p.set('branch',BID);if(f.mode=='day'){const d=f.day||cairoDay(0);p.set('from',d);p.set('to',d)}if(f.q)p.set('q',f.q);return p.toString()};
+const loadBK=async()=>{BK=await api('bookings?'+bkQuery(BKD))};
+const bkTable=a=>a.length?`<table>${O(a,x=>`<tr><td>${esc(x.date)} ${esc(x.time)}</td><td>${esc(x.name)}<br>${esc(x.phone)}${x.note?`<br><small>${esc(x.note)}</small>`:''}</td><td>${esc(L=='ar'?x.sa:x.se)}</td><td>${bkSt(x)}${['pending','confirmed'].includes(x.status)&&x.date<=cairoDay(0)?`<br><button class="btn sm" data-click=c19 data-a="${esc(JSON.stringify([x.id]))}">${I('credit-card')} ${t('payBk')}</button>`:''}</td></tr>`)}</table>${a.length>=200?`<p class=hint>${t('bkMore')}</p>`:''}`:`<div class=em>${I('calendar-days')}<span>${t('noData')}</span></div>`;
+const bkBar=()=>{const td=cairoDay(0),up=BKF.mode=='up',tdy=BKF.mode=='day'&&BKF.day==td;return`<button class="btn sm ${up?'':'o'}" type=button data-click=bkUp>${t('bkUp')}</button><button class="btn sm ${tdy?'':'o'}" type=button data-click=bkToday>${t('bkToday')}</button><input type=date id=bkd min="${td}" value="${BKF.mode=='day'?esc(BKF.day):''}" data-change=bkDay aria-label="${t('date')}"><input id=bkq maxlength=40 placeholder="${t('searchBk')}" value="${esc(BKF.q)}" data-keydown=bkQ><button class="btn sm" type=button data-click=bkGo>${t('show')}</button>`};
+const bkSync=()=>{const e=document.getElementById('bkq');if(e)BKF.q=e.value.trim()};
+const bkRun=()=>act(async()=>{BKL=await api('bookings?'+bkQuery(BKF));const b=document.getElementById('bkb'),l=document.getElementById('bkl');if(b)b.innerHTML=bkBar();if(l)l.innerHTML=bkTable(BKL)});
+const showBK=()=>{BKF={mode:'up',day:'',q:''};BKL=null;modal(`<button class=btn data-click=c17>${I('plus')} ${t('manualBk')}</button><div class=bkbar id=bkb>${bkBar()}</div><div id=bkl>${bkTable(BK)}</div>`)};
+H.bkUp=function(){bkSync();BKF.mode='up';BKF.day='';bkRun()};
+H.bkToday=function(){bkSync();BKF.mode='day';BKF.day=cairoDay(0);bkRun()};
+H.bkDay=function(){bkSync();if(this.value){BKF.mode='day';BKF.day=this.value<cairoDay(0)?cairoDay(0):this.value}else{BKF.mode='up';BKF.day=''}bkRun()};
+H.bkGo=function(){bkSync();bkRun()};
+H.bkQ=function(ev){if(ev.key=='Enter'){bkSync();bkRun()}};
+const payBk=id=>{const x=[...(BKL||[]),...BK].find(y=>y.id==id);if(!x)return;const s=SV.find(y=>y.id==x.service_id&&y.cat!='product');if(!s){toast(t('bkSvcGone'),'err');return}C={};C[s.id]=1;BKID=x.id;closeM();render()};
 const chSt=async(id,el)=>{const v=el.value;if(['cancelled','no_show'].includes(v)&&!await ask(t(v=='cancelled'?'cancelBkQ':'statusQ'),{danger:1,yes:'askOk'})){render();return}if(!await act(async()=>{await api('bookings',{id,status:v},'PATCH');await load();render();return 1},'saved'))render()};
 let CR=crypto.randomUUID(),PB=0;
 const bq=()=>me.role=='admin'?'?branch='+BID:'';
@@ -36,7 +53,7 @@ function prZ(){const z=ZR;if(!z)return;rc.innerHTML=`<h2>EMAN GAMAL</h2><p>${t('
 ;if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 
 /* Event handlers (CSP: no inline handlers). Dispatched by the delegation block in app.js via data-click / data-change / data-input / data-keydown. */
-H.c1=function(event,A){BID=+this.value;C={};BKID=0;sfl();render()};/* onchange */
+H.c1=function(event,A){BID=+this.value;C={};BKID=0;sfl();render();loadBK().then(render).catch(()=>{})};/* onchange */
 H.c2=function(event,A){setLang()};/* onclick */
 H.c3=function(event,A){showBK()};/* onclick */
 H.c4=function(event,A){out()};/* onclick */

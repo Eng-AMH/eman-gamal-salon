@@ -124,6 +124,7 @@ askSure:تأكيد الإجراء|Please confirm
 askNo:إلغاء|Cancel
 askYes:نعم، احذف|Yes, delete
 askOk:نعم، تأكيد|Yes, confirm
+reopenNote:تقدري تفتحيه تاني من حالة الحجز لو الميعاد لسه فاضي.|You can reopen it from the booking status if the time is still free.
 askUndo:لا يمكن التراجع عن هذا الإجراء.|This can’t be undone.
 delBranch:حذف الفرع|Delete branch
 delBranchQ:سيتم حذف فرع «{n}» مع محطاته وأيام إجازاته. الحجوزات والفواتير القديمة تفضل محفوظة.|Branch “{n}” and its stations and closures will be deleted. Past bookings and receipts are kept.
@@ -131,6 +132,22 @@ branchBusy:لا يمكن حذف الفرع، عليه حجوزات قادمة أ
 lastBranch:لا يمكن حذف آخر فرع.|You can’t delete the last branch.
 noAddBranch:إضافة الفروع غير متاحة.|Adding branches is disabled.
 cancelBkQ:متأكدة من إلغاء الحجز؟|Cancel this booking?
+bkPaid:الحجز ده مدفوع. الغي الفاتورة الأول من تبويب الجلسات وبعدها تقدر تلغي الحجز.|This booking is paid. Void the invoice in Sessions first, then cancel the booking.
+clT:أيام الإغلاق (إجازات وأعياد)|Closure days (holidays)
+clHint:اختاري الفرع والتاريخ. العميلات مش هيقدروا يحجزوا في الأيام دي. الحجوزات اللي اتعملت قبل كده مش بتتلغي لوحدها.|Pick a branch and dates. Clients cannot book on these days. Existing bookings are not cancelled automatically.
+clAll:كل الفروع|All branches
+clFrom:من تاريخ|From
+clTo:إلى تاريخ (اختياري)|To (optional)
+clReason:السبب (اختياري)|Reason (optional)
+clAdd:إغلاق الأيام دي|Close these days
+clOpen:إعادة فتح|Reopen
+clDelQ:هتفتحي الأيام دي للحجز تاني؟|Reopen these days for booking?
+clHasT:فيه حجوزات في الأيام دي|There are bookings on these days
+clHasQ:الحجوزات دي هتفضل زي ما هي. لازم تلغيها أو تكلمي العميلات بنفسك.|These bookings stay as they are. Cancel them or call the clients yourself.
+clHasGo:أقفل برضه|Close anyway
+bkUp:النهارده والجاية|Today & upcoming
+bkToday:النهارده بس|Today only
+bkMore:ظاهر أول 200 حجز بس. اختاري يوم معيّن أو ابحثي بالاسم عشان توصلي لباقي الحجوزات.|Showing the first 200 bookings only. Pick a day or search by name to find the rest.
 statusQ:متأكدة من تغيير حالة الحجز؟|Change this booking’s status?
 no_show:لم تحضر|No-show
 void:ملغي|Void
@@ -167,8 +184,8 @@ staffNeed:عدد الخبيرات المطلوبة|Staff needed
 staffNeedH:كام خبيرة بتشتغل على الجلسة في نفس الوقت. الحجز بياخد العدد ده من خبيرات الفرع.|How many staff work on one session at the same time. A booking uses this many of the branch's staff.
 walkinStaff:خبيرات محجوزة لزباين بدون حجز|Staff kept for walk-ins
 walkinHint:الحجز الأونلاين بيستبعد العدد ده من خبيرات الفرع. الحجز اليدوي من الكاشير بيستخدم الكل.|Online booking leaves this many staff free. Bookings made by the salon can use everyone.
-pendH:مهلة الحجز المعلّق (ساعات)|Pending booking hold (hours)
-pendHint:الحجز اللي ماتأكدش في المهلة دي بيتلغي لوحده ويفضّي مكانه. 0 = مفيش مهلة.|A booking not confirmed within this time is cancelled automatically and frees its place. 0 = no limit.
+pendH:إلغاء الحجز المعلّق قبل الميعاد بـ (ساعات)|Cancel unconfirmed bookings this many hours before the appointment
+pendHint:لو الكاشير ما أكدش الحجز لحد قبل الميعاد بالمدة دي، بيتلغي لوحده ويفضّي مكانه (مش قبل ساعة من وقت الحجز). 0 = مفيش إلغاء تلقائي.|If the cashier has not confirmed a booking by this many hours before the appointment, it is cancelled automatically and frees its place (never within 1 hour of being made). 0 = no automatic cancel.
 phMax:أقصى حجوزات للرقم في اليوم|Max bookings per phone per day
 stfOverAsk:التعطيل ده هيخلي {n} يوم فيه حجوزات محتاجة خبيرات أكتر من المتاح (أولها {d}). كملي؟ الحجوزات هتفضل زي ما هي ولازم تتراجع يدوي.|This leaves {n} day(s) with bookings that need more staff than available (first: {d}). Continue? The bookings stay and must be handled manually.
 capFull:السعة ممتلئة في الوقت ده (خبيرات أو كراسي)|Capacity is full at that time (staff or chairs)
@@ -192,7 +209,7 @@ welcome:مرحباً بك في لوحة التحكم|Welcome to the dashboard
 tagline:إدارة سهلة .. لعمل أجمل|Easy management .. better work
 viewSite:عرض الموقع|View site
 totalCust:إجمالي العملاء|Total customers
-monthSess:جلسة هذا الشهر|Sessions this month
+monthSess:حجوزات هذا الشهر (مؤكدة ومنفّذة)|Bookings this month (confirmed & done)
 newBook:حجز جديد|New bookings
 latest:أحدث الحجوزات|Latest bookings
 viewAll:عرض الكل|View all
@@ -219,7 +236,11 @@ f2:خامات أصلية|Premium products
 f2d:أفضل الماركات العالمية|Trusted global brands
 f3:أجواء راقية|Refined space
 f3d:راحة وخصوصية كاملة|Comfort and privacy
-hoursV:يومياً من 10 صباحاً حتى 10 مساءً|Daily 10 AM - 10 PM
+hoursFmt:يومياً من {a} حتى {b}|Daily {a} - {b}
+hoursOffFmt:من {a} حتى {b}، إجازة يوم {d}|{a} - {b}, closed on {d}
+hAm:صباحاً|AM
+hPm:مساءً|PM
+hMid:منتصف الليل|midnight
 bookBranch:احجزي في هذا الفرع|Book at this branch
 whatsapp:واتساب|WhatsApp
 call:اتصال|Call
@@ -293,7 +314,13 @@ sendRemind:رسالة تذكير|Reminder message
 policy:سياسة الحجز|Booking policy
 leadMin:أقل مدة قبل الموعد (دقيقة)|Minimum notice (minutes)
 maxDays:أقصى مدة حجز مقدّم (يوم)|Max days ahead
-cancelH:نافذة الإلغاء (ساعات)|Cancellation window (hours)
+cancelH:تحذير الإلغاء القريب (ساعات قبل الميعاد)|Late-cancel warning (hours before the appointment)
+cancelHint:لو لغيتي حجز ميعاده أقل من المدة دي، هتظهرلك رسالة تحذير قبل التأكيد. 0 = من غير تحذير.|If you cancel a booking whose time is closer than this, a warning is shown before you confirm. 0 = no warning.
+cancelSoon:تنبيه: ميعاد الحجز بعد أقل من {h} ساعة. الأفضل تكلمي العميلة قبل الإلغاء.|Note: this booking is in less than {h} hours. It is better to call the client before cancelling.
+termsH:شروط الحجز (بتظهر في صفحة الشروط)|Booking terms (shown on the Terms page)
+termsAr:النص بالعربي|Arabic text
+termsEn:النص بالإنجليزي (اختياري)|English text (optional)
+termsHint:اكتبي سياسة الإلغاء والتأخير والدفع. سطر فاضي بين كل فقرة والتانية. لو سبتيه فاضي بيظهر نص عام.|Write your cancellation, lateness and payment policy. Leave a blank line between paragraphs. If empty a short generic text is shown.
 autoConf:تأكيد الحجز تلقائياً|Auto-confirm bookings
 waGen:رقم واتساب العام|General WhatsApp number
 insta:رابط انستجرام|Instagram link
@@ -332,5 +359,15 @@ stgNameEn:اسم المرحلة (إنجليزي)|Stage name (English)
 stgAdd:إضافة مرحلة|Add stage
 stgDel:حذف المرحلة|Remove stage
 svHasStg:مراحل|stages
+dupBk:عندك حجز بالفعل في نفس الميعاد ده. شوفيه من صفحة "حجزي" برقم الحجز، أو اختاري ميعاد تاني.|You already have a booking at this time. Check it from "My booking" with its reference, or pick another time.
+whyPast:اليوم ده فات. اختاري تاريخ من النهارده ورايح.|That day has passed. Please pick today or a later date.
+whyFar:التاريخ ده بعيد لسه ومش متاح للحجز دلوقتي. اختاري تاريخ أقرب.|This date is too far ahead to book yet. Please pick an earlier date.
+whyClosed:الفرع مقفول في اليوم ده (إجازة). اختاري يوم تاني.|The branch is closed on this day (holiday). Please pick another day.
+whyOff:اليوم ده الإجازة الأسبوعية للفرع. اختاري يوم تاني.|This is the branch's weekly day off. Please pick another day.
+whyLate:مفيش مواعيد متاحة النهارده (الوقت فات أو الحجز بيتقفل قبل الموعد بشوية). جرّبي بكرة.|No more times are available today (the booking cut-off has passed). Please try tomorrow.
+whyNone:مفيش مواعيد متاحة للخدمة دي في اليوم ده. جرّبي يوم تاني.|No times are available for this service on this day. Please try another day.
+whyFull:كل مواعيد اليوم ده ممتلئة. جرّبي يوم تاني.|All times on this day are full. Please try another day.
+whyErr:حصلت مشكلة في تحميل المواعيد. جرّبي تاني.|We could not load the times. Please try again.
+autoCx:الحجز ده اتلغى لأنه ما اتأكدش قبل الميعاد. لو لسه حابة تحجزي، احجزي ميعاد جديد أو كلمي الفرع:|This booking was cancelled because it was not confirmed before the appointment. Please book again or call the branch:
 cancelCall:لإلغاء الحجز أو تعديله تواصلي مع الفرع:|To cancel or change this booking please contact the branch:`
 };

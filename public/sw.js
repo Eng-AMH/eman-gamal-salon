@@ -1,5 +1,5 @@
 // Cashier shell cache. API calls (/api/*) are never cached or intercepted: orders always go online.
-const V='shell-v5-15',SHELL=['/cashier','/app.js','/cashier.js','/theme.css','/content.js','/app.css','/fonts.css','/icons.svg','/cashier.webmanifest','/icon-192.png'];
+const V='shell-v5-24',SHELL=['/cashier','/app.js','/cashier.js','/theme.css','/content.js','/app.css','/fonts.css','/icons.svg','/cashier.webmanifest','/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
