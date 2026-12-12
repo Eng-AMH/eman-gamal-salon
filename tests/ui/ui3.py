@@ -41,7 +41,7 @@ with sync_playwright() as p:
     ok("Mona" in pg.inner_html("#sf"),"cashier: staff dropdown lists own-branch staff")
     pg.click("[data-click=c3]"); pg.wait_for_timeout(500)
     ok(pg.query_selector("[data-click=c19]") is not None,"cashier: bookings list shows a collect-payment button")
-    opts=pg.eval_on_selector("[data-change=c18]","e=>[...e.options].map(o=>o.value)"); ok("done" not in opts,"cashier: 'done' is not selectable by hand %s"%opts)
+    opts=pg.eval_on_selector_all("[data-change=c18] option","o=>o.map(e=>e.value)"); ok("done" not in opts and "cancelled" not in opts,"cashier: no done/cancelled option by hand %s"%opts)
     pg.click("[data-click=c19]"); pg.wait_for_timeout(300)
     ok(pg.query_selector("[data-click=c20]") is not None and "Sara Test" in pg.inner_text("#items"),"cashier: cart filled from booking, banner shows customer")
     pg.click("[data-click=c9]"); pg.wait_for_timeout(700)
