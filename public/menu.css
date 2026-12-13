@@ -407,72 +407,41 @@ body.pub:has(#hv:not([hidden])) header.nav:is(.stuck,.open)::after{opacity:0}
 .cvt p{margin:.2rem 0 .8rem;color:var(--gold2)}
 .cvn{display:flex;justify-content:center;align-items:center;gap:1rem;color:var(--m-mut)}
 .cvn button{width:46px;height:46px;border-radius:50%;border:1px solid var(--m-line);background:none;color:var(--burg);cursor:pointer;display:grid;place-items:center}
-
-/* coverflow stage */
-.pub #services{overflow-x:clip}
-.cvs{width:100vw;margin-inline:calc(50% - 50vw);background:var(--e0);color:var(--cream);gap:1.1rem;isolation:isolate}
-.cvbg{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);object-fit:cover;filter:blur(48px) saturate(1.3);opacity:.38;z-index:-1;pointer-events:none}
-.cvs ul{--w:max(170px,min(66vw,340px,calc((100svh - var(--nav-h) - 310px)*.68)))}
-.cvs li{border-radius:999px 999px 18px 18px;box-shadow:none;border:1px solid #F1CB8B66;transition:transform .35s var(--ease),filter .35s,opacity .35s;-webkit-box-reflect:below 6px linear-gradient(transparent 82%,#0004)}
-.cvs li .cvt{display:none}
-.cvc{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.35rem;min-height:9.5rem;padding-inline:1.2rem}
-.cvc h3{margin:0;font-family:var(--fr);font-weight:400;font-size:clamp(1.5rem,4vw,2.4rem);line-height:1.5;color:var(--cream)}
-.cvc small{opacity:.75}
-.cvc p{margin:0 0 .5rem;color:var(--gold2);font-size:1.1rem}
-.cvc .btn{min-width:12rem}
-.cvn{color:var(--cream)}
-.cvn button{color:var(--gold2);border-color:#F1CB8B66;transition:background-color .2s,color .2s}
-.cvn button:hover{background:var(--gold2);color:var(--e0)}
-.cvp{position:absolute;inset:auto 0 0;height:3px;background:var(--gold);transform-origin:right}
-[dir=ltr] .cvp{transform-origin:left}
-
-/* sessions: a salon menu, arched thumbnail + details */
-.sgp{margin-top:4.5rem;scroll-margin-top:calc(var(--nav-h) + 1rem)}
-.sgp>h3{text-align:center;font-family:var(--fr);font-weight:400;font-size:clamp(1.6rem,4vw,2.4rem);color:var(--burg);margin:0 0 1.6rem}
-.sgp ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:1rem}
-.ss{display:flex;gap:1.1rem;padding:.75rem;background:#fff;color:var(--m-ink);border:1px solid var(--m-line);border-radius:22px;transition:border-color .25s,box-shadow .25s}
-.ss:hover,.ss:focus-within{border-color:var(--gold);box-shadow:0 18px 30px -24px #2d0d0a99}
-.ss img,.ss .cfx{flex:none;width:clamp(96px,26vw,128px);aspect-ratio:3/4;object-fit:cover;border-radius:999px 999px 12px 12px;background:var(--e1)}
-.ss div{display:flex;flex-direction:column;flex:1;min-width:0;gap:.2rem;padding-block:.5rem .1rem}
-.ss h4{margin:0;font-size:1.02rem;line-height:1.7}
+.sgp{margin-top:3rem;scroll-margin-top:calc(var(--nav-h) + 1rem)}
+.sgp>h3{color:var(--burg);font-size:clamp(1.25rem,3vw,1.8rem)}
+.sgp ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:1rem}
+.ss{display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:#fff;color:var(--m-ink);border:1px solid var(--m-line)}
+.ss img,.ss .cfx{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.ss div{display:flex;flex-direction:column;flex:1;gap:.3rem;padding:.8rem 1rem 1rem}
+.ss h4{margin:0;font-size:1rem;line-height:1.6}
 .ss small{color:var(--m-mut)}
-.ss p{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;margin:auto 0 0}
-.ss .price{font-size:1.2rem;color:var(--burg)}
-/* intro: the services-section curve comes down from the top and covers the page, the logo draws in,
-   then the same curve carries the sheet away and the hero is revealed underneath (3.4s total) */
-.intro{position:fixed;inset:0;z-index:10000;pointer-events:none;background:#120807;animation:iBase 3.4s linear forwards}
-.intro>i,.intro>.ip{position:absolute;inset:0;will-change:transform;transform:translateY(calc(-100% - 100px))}
-.intro>i{background:var(--gold);animation:iGold 3.4s linear forwards}
-.intro>.ip{background:#FBF6EF;display:grid;place-content:center;justify-items:center;gap:1.15rem;animation:iCream 3.4s linear forwards}
-/* arch on the trailing (top) edge = the services curve; belly on the leading (bottom) edge for the entrance */
-.intro>i::before,.intro>.ip::before{content:'';position:absolute;inset:auto -6vw calc(100% - 1px);height:90px;background:inherit;border-radius:50% 50% 0 0/100% 100% 0 0}
-.intro>i::after,.intro>.ip::after{content:'';position:absolute;inset:calc(100% - 1px) -6vw auto;height:90px;background:inherit;border-radius:0 0 50% 50%/0 0 100% 100%}
-.intro img{width:min(62vw,340px);height:auto;animation:logo-in 1.05s var(--ease) .95s both}
-.intro b{display:block;width:min(34vw,170px);height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);transform-origin:center;animation:iLine 1.1s var(--ease) 1.3s both}
-@keyframes iBase{0%,58%{opacity:1}60%,100%{opacity:0}}
-@keyframes iGold{
-  0%,1.5%{transform:translateY(calc(-100% - 100px));animation-timing-function:cubic-bezier(.76,0,.24,1)}
-  25%,62.5%{transform:none;animation-timing-function:cubic-bezier(.76,0,.24,1)}
-  97.6%,100%{transform:translateY(calc(100% + 100px))}}
-@keyframes iCream{
-  0%,5.3%{transform:translateY(calc(-100% - 100px));animation-timing-function:cubic-bezier(.76,0,.24,1)}
-  29.4%,58.8%{transform:none;animation-timing-function:cubic-bezier(.76,0,.24,1)}
-  94.1%,100%{transform:translateY(calc(100% + 100px))}}
-@keyframes iLine{from{transform:scaleX(0);opacity:0}to{transform:none;opacity:1}}
-@keyframes logo-in{from{opacity:0;transform:translateY(18px) scale(.94);clip-path:inset(0 0 100% 0)}to{opacity:1;transform:none;clip-path:inset(0)}}
-@keyframes rise{from{opacity:0;transform:translateY(22px)}}
-/* what happens underneath once the sheet starts to leave (timings follow the 2.0s exit) */
-html:has(.intro){overflow:hidden}
-.intro~header.nav{animation:iNav 1s var(--ease) 2.45s backwards}
-.intro~#hv .hero::after{animation:iArch 1.7s cubic-bezier(.22,1,.36,1) 2.15s backwards}
-.intro~#hv .hero::before{animation:iSmall 1.1s var(--ease) 2.85s backwards}
-.intro~#hv .hero .tx::before{transform-origin:100% 50%;animation:iLine 1s var(--ease) 2.3s backwards}
-[dir=ltr] .intro~#hv .hero .tx::before{transform-origin:0 50%}
-.intro~#hv .hero .tx>*{animation:rise .9s var(--ease) 2.4s backwards}
-.intro~#hv .hero .tx>:nth-child(2){animation-delay:2.52s}
-.intro~#hv .hero .tx>:nth-child(3){animation-delay:2.64s}
-.intro~#hv .hero .tx>:nth-child(n+4){animation-delay:2.76s}
-@keyframes iArch{from{clip-path:inset(0 0 100% 0);scale:1.14}to{clip-path:inset(0);scale:1}}
-@keyframes iSmall{from{opacity:0;translate:0 34px}to{opacity:1;translate:0 0}}
-@keyframes iNav{from{opacity:0;translate:0 -16px}to{opacity:1;translate:0 0}}
-@media (prefers-reduced-motion:reduce){.intro{display:none}html:has(.intro){overflow:auto}.intro~header.nav,.intro~#hv .hero::after,.intro~#hv .hero::before,.intro~#hv .hero .tx::before,.intro~#hv .hero .tx>*{animation:none}}
+.ss p{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin:auto 0 0;padding-top:.4rem}
+
+
+/* ==========================================================================
+   Intro (intro.js) — a paper sheet carrying the logo covers the page, then drops
+   with its gold arch and lands exactly where #services begins. Same colour, same
+   arch, same hairline as the real section, so the hand-off is invisible.
+   Without JS (or with reduced motion / deep links) #intro never shows.
+   ========================================================================== */
+#intro{display:none;position:fixed;inset:0;z-index:300;--arch:3rem;--o:cubic-bezier(.16,1,.3,1);touch-action:none;cursor:default;
+  transition:opacity .5s ease}
+html.intro #intro,html.intro-land #intro{display:block}
+html.intro-land #intro{opacity:0;pointer-events:none}
+.isheet{position:absolute;inset:calc(var(--arch)*-1) 0 0;background:var(--card-bg);border-top:1px solid var(--gold);
+  border-radius:50% 50% 0 0/var(--arch) var(--arch) 0 0;box-shadow:0 -28px 60px -24px #000a;will-change:transform}
+.imark{position:absolute;inset:0;display:grid;place-content:center;pointer-events:none;transition:opacity .38s ease,transform .38s ease}
+.imark img{display:block;width:min(46vw,196px);height:auto;opacity:0;transform:scale(1.04);
+  clip-path:inset(0 0 100% 0);animation:iLogo 1.25s var(--o) .15s forwards}
+@keyframes iLogo{60%{opacity:1}to{opacity:1;transform:none;clip-path:inset(0)}}
+#intro.out .imark{opacity:0;transform:translateY(-12px)}
+/* failsafe: even if the script dies, the sheet is gone after 8s */
+html.intro #intro{animation:iGone 0s 8s forwards}
+@keyframes iGone{to{visibility:hidden;pointer-events:none}}
+@media(max-width:900px){#intro{--arch:1.6rem}}
+
+/* hero waits behind the sheet, then settles as the sheet passes */
+html.intro:not(.intro-go) .pub .hero .tx>*{animation-play-state:paused}
+html.intro .pub .hero::after{scale:1.1}
+html.intro-go .pub .hero::after{scale:1;transition:scale 2.4s var(--m-out)}
+@media(prefers-reduced-motion:reduce){#intro{display:none!important}}
