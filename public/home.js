@@ -33,7 +33,7 @@ const pic=(u,lazy)=>u?`<img ${lazy?'loading=lazy ':''}decoding=async alt="" src=
 const sess=(s,x)=>`<li class=ss>${pic(safeImg(x.img)||src(s),1)}<div><h4>${nm(x)}</h4>${x.mins?`<small>${x.mins} ${t('min')}</small>`:''}<p><b class=price>${money(x.price)}</b>${bookBtn(x)}</p></div></li>`;
 /* coverflow of the main services, driven by page scroll */
 const cover=list=>`<div class=cv style="--n:${list.length}"><div class=cvs><ul>${O(list,s=>{const st=stOf(s);return `<li data-id=${s.id}>${pic(src(s))}<div class=cvt><h3>${nm(s)}</h3><p>${st.length?`${t('startsFrom')} ${money(Math.min(...st.map(x=>x.price)))}`:money(s.price)}</p>${st.length?`<button type=button class="btn sm" data-ses=${s.id}>${t('chooseStage')}</button>`:bookBtn(s)}</div></li>`})}</ul><div class=cvn><button type=button data-cv=-1 aria-label="${L=='ar'?'السابق':'Previous'}">${I('arrow-right','fl')}</button><span dir=ltr></span><button type=button data-cv=1 aria-label="${L=='ar'?'التالي':'Next'}">${I('arrow-left','fl')}</button></div></div></div>`;
-const groups=(list,all)=>O(list.filter(s=>stOf(s).length||all),s=>`<div class=sgp id=sv${s.id}><h3>${nm(s)}</h3><ul>${O(stOf(s).length?stOf(s):[s],x=>sess(s,x))}</ul></div>`);
+const groups=(list,all)=>O(list.filter(s=>stOf(s).length||all),s=>`<div class="sgp${all?'':' shf'}" id=sv${s.id}><div class=pin><h3>${nm(s)}</h3><ul>${O(stOf(s).length?stOf(s):[s],x=>sess(s,x))}</ul><i class=bar></i></div></div>`);
 let cvi=0,swiped=false,cvRaf=0,cvPos=0,cvV=0,cvDrag=0,cvPrev=0,cvEl=null,cvLock=null,cvLockAt=0;
 const cvKick=()=>{cvRaf=cvRaf||requestAnimationFrame(cvPaint)};
 /* الكروت ماشية على قوس بفيزياء زنبرك: ليها وزن، بتميل مع السرعة وتهدى */

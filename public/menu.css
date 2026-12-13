@@ -445,7 +445,17 @@ html.intro .pub .hero::after{scale:1.1}
 html.intro-go .pub .hero::after{scale:1;transition:scale 2.4s var(--m-out)}
 @media(prefers-reduced-motion:reduce){#intro{display:none!important}}
 
-/* الأقسام تحت الكروت: عنوان ثابت والكروت بتترص تحته (arrange.js) */
-.sgp>h3{position:sticky;top:var(--nav-h);z-index:60;margin:0 0 1.2rem;padding:.8rem 0;background:var(--card-bg);border-bottom:1px solid var(--m-line);font-family:Khallab,serif;font-weight:400;font-size:clamp(1.7rem,5vw,2.8rem);line-height:1.6}
-.sgp ul,#cg{position:relative}.sgp li,#cg>*{position:relative}
+/* رفوف الجلسات (shelf.js) */
+.sgp.shf h3{font-family:Khallab,serif;font-weight:400;line-height:1.7;font-size:clamp(1.7rem,4.5vw,3.4rem)}
+.sgp .bar{display:none}
+.sgp.on{margin-top:0}
+.sgp.on .pin{position:sticky;top:var(--nav-h);height:calc(100svh - var(--nav-h));margin-inline:calc(var(--band-x)*-1);overflow:hidden;overflow:clip;display:flex;flex-direction:column;justify-content:center;gap:1.2rem}
+.sgp.on h3{margin:0;padding:0 var(--band-x);text-align:center;text-wrap:balance}
+.sgp.on ul{display:block;position:relative;flex:none;margin:0;padding:0;--cw:min(78vw,340px)}
+.sgp.on li{position:absolute;top:0;left:calc(50% - var(--cw)/2);width:var(--cw)}
+.sgp.on .bar{display:block;flex:none;width:min(240px,50vw);height:2px;margin:1.6rem auto 0;background:var(--m-line)}
+.sgp.on .bar::after{content:"";display:block;height:100%;background:var(--burg);transform-origin:right;transform:scaleX(var(--p,0))}
+[dir=ltr] .sgp.on .bar::after{transform-origin:left}
 .pub #about .ft{display:none}
+@keyframes door{from{clip-path:inset(42% 30% 0 30% round 999px 999px 0 0)}to{clip-path:inset(-16px round 0px 0px 0px 0px)}}
+@supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.pub .ab .im{animation:door linear both;animation-timeline:view();animation-range:entry 0% cover 45%}}}
