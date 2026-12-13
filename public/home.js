@@ -32,30 +32,38 @@ const bookBtn=x=>`<button class="btn sm" data-click=i8 data-a="${J([x.id])}" ari
 const pic=(u,lazy)=>u?`<img ${lazy?'loading=lazy ':''}decoding=async alt="" src="${esc(u)}">`:'<span class=cfx></span>';
 const sess=(s,x)=>`<li class=ss>${pic(safeImg(x.img)||src(s),1)}<div><h4>${nm(x)}</h4>${x.mins?`<small>${x.mins} ${t('min')}</small>`:''}<p><b class=price>${money(x.price)}</b>${bookBtn(x)}</p></div></li>`;
 /* coverflow of the main services, driven by page scroll */
-const cover=list=>`<div class=cv style="--n:${list.length}"><div class=cvs><ul>${O(list,s=>{const st=stOf(s);return `<li data-id=${s.id}>${pic(src(s))}<i class=fr></i><div class=cvt><h3>${nm(s)}</h3><p>${st.length?`${t('startsFrom')} ${money(Math.min(...st.map(x=>x.price)))}`:money(s.price)}</p>${st.length?`<button type=button class="btn sm" data-ses=${s.id}>${t('chooseStage')}</button>`:bookBtn(s)}</div></li>`})}</ul><div class=cvn>${O(list,x=>`<button type=button data-cv aria-label="${nm(x)}"></button>`)}</div></div></div>`;
+const cover=list=>`<div class=cv style="--n:${list.length}"><div class=cvs><ul>${O(list,s=>{const st=stOf(s);return `<li data-id=${s.id}>${pic(src(s))}<div class=cvt><h3>${nm(s)}</h3><p>${st.length?`${t('startsFrom')} ${money(Math.min(...st.map(x=>x.price)))}`:money(s.price)}</p>${st.length?`<button type=button class="btn sm" data-ses=${s.id}>${t('chooseStage')}</button>`:bookBtn(s)}</div></li>`})}</ul><div class=cvn><button type=button data-cv=-1 aria-label="${L=='ar'?'السابق':'Previous'}">${I('arrow-right','fl')}</button><span dir=ltr></span><button type=button data-cv=1 aria-label="${L=='ar'?'التالي':'Next'}">${I('arrow-left','fl')}</button></div></div></div>`;
 const groups=(list,all)=>O(list.filter(s=>stOf(s).length||all),s=>`<div class=sgp id=sv${s.id}><h3>${nm(s)}</h3><ul>${O(stOf(s).length?stOf(s):[s],x=>sess(s,x))}</ul></div>`);
-let cvRaf=0,cvPos=0,cvPrev=0,cvEl=null;
+let cvi=0,swiped=false,cvRaf=0,cvPos=0,cvV=0,cvDrag=0,cvPrev=0,cvEl=null,cvLock=null,cvLockAt=0;
 const cvKick=()=>{cvRaf=cvRaf||requestAnimationFrame(cvPaint)};
-const clamp01=v=>Math.max(0,Math.min(1,v)),ease3=v=>v*v*(3-2*v);
-const cvTop=cv=>parseFloat(getComputedStyle(cv.firstElementChild).top)||0;
+/* الكروت ماشية على قوس بفيزياء زنبرك: ليها وزن، بتميل مع السرعة وتهدى */
 const cvPaint=now=>{cvRaf=0;const cv=document.querySelector('.cv');if(!cv||!cv.offsetWidth){cvPrev=0;return}
-const st=cv.firstElementChild,it=st.querySelectorAll('li'),n=it.length,total=cv.offsetHeight-st.offsetHeight,target=(total>0?clamp01((cvTop(cv)-cv.getBoundingClientRect().top)/total):0)*(n-1),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-if(cv!==cvEl){cvEl=cv;cvPos=target}
-cvPos=still?Math.round(target):cvPos+(target-cvPos)*(1-Math.exp(-(cvPrev?Math.min(64,now-cvPrev):16)/130));
-const W=st.offsetWidth;
-it.forEach((li,i)=>{const t=i?clamp01(cvPos-i+1):1,next=clamp01(cvPos-i),e=ease3(t),g=ease3(clamp01((t-.4)/.6)),side=(1-g)*(W<900?18:34),top=(1-e)*100,R=(1-g)*W*(.5-side/100),rad=`${R}px ${R}px 0 0`,fr=li.querySelector('.fr'),img=li.firstElementChild;
-li.style.visibility=t>0&&next<1?'':'hidden';
-li.style.clipPath=t<1?`inset(${top}% ${side}% 0 ${side}% round ${rad})`:'none';
-fr.style.cssText=t<1?`top:calc(${top}% + 9px);left:calc(${side}% + 9px);right:calc(${side}% + 9px);border-radius:${rad}`:'display:none';
-li.style.transform=`scale(${1-next*.08})`;li.style.filter=next?`brightness(${1-next*.6})`:'';
-img.style.transform=`translateY(${-next*4}%) scale(${1.28-.28*e+.06*next})`;
-const on=t>.75&&next<.35;li.classList.toggle('on',on);li.inert=!on});
-st.querySelectorAll('.cvn button').forEach((b,i)=>b.classList.toggle('on',i==Math.round(cvPos)));
-if(Math.abs(target-cvPos)>.001){cvPrev=now;cvKick()}else cvPrev=0};
-const cvGo=i=>{const cv=document.querySelector('.cv');if(!cv)return;const st=cv.firstElementChild,n=st.querySelectorAll('li').length;if(n<2)return;scrollTo({top:scrollY+cv.getBoundingClientRect().top-cvTop(cv)+(cv.offsetHeight-st.offsetHeight)*Math.max(0,Math.min(n-1,i))/(n-1),behavior:'smooth'})};
-(()=>{const g=document.getElementById('g');addEventListener('scroll',cvKick,{passive:true});addEventListener('resize',cvKick);new ResizeObserver(cvKick).observe(g);new MutationObserver(cvKick).observe(g,{childList:true});
-g.addEventListener('click',e=>{if(!e.target.closest('.cv'))return;const tick=e.target.closest('[data-cv]');if(tick){cvGo([...tick.parentNode.children].indexOf(tick));return}
-const li=e.target.closest('li'),ses=e.target.closest('[data-ses]'),id=ses?ses.dataset.ses:li&&li.dataset.id,to=id&&document.getElementById('sv'+id);if(to&&!e.target.closest('[data-click]'))to.scrollIntoView({behavior:'smooth'})},true)})();
+const st=cv.firstElementChild,it=[...st.querySelectorAll('li')],n=it.length,r=cv.getBoundingClientRect(),top=parseFloat(getComputedStyle(st).top)||0,total=cv.offsetHeight-st.offsetHeight,p=total>0?Math.max(0,Math.min(1,(top-r.top)/total)):0;
+const raw=p*(n-1),k=Math.floor(raw),fr=raw-k,target=k+fr*fr*(3-2*fr),dir=document.documentElement.dir=='rtl'?-1:1,still=matchMedia('(prefers-reduced-motion: reduce)').matches,w=it[0].offsetWidth;
+if(cvLock!==null&&(Math.abs(target-cvLock)<.06||now-cvLockAt>1200))cvLock=null;
+const goal=(cvLock===null?target:cvLock)+cvDrag;
+if(cv!==cvEl){cvEl=cv;cvPos=still?goal:goal+2.2;cvV=0}
+if(!cv._t&&r.top<innerHeight*.6)cv._t=now;
+if(still){cvPos=goal;cvV=0}else if(cv._t){const dt=cvPrev?Math.min(.04,(now-cvPrev)/1000):.016,K=now-cv._t<1400?34:110;cvV+=((goal-cvPos)*K-cvV*1.8*Math.sqrt(K))*dt;cvPos+=cvV*dt}
+const on=Math.max(0,Math.min(n-1,Math.round(cvPos)));cvi=cvLock===null?Math.round(target):cvLock;
+const step=.15,R=w*.94/step,sway=Math.max(-5,Math.min(5,cvV*1.6))*dir;
+it.forEach((li,i)=>{const d=i-cvPos,a=Math.abs(d),c=Math.max(-1,Math.min(1,d)),t=d*step*dir;
+li.style.transform=still?`translateX(${d*w*1.05*dir}px)`:`translate3d(${R*Math.sin(t)}px,${R*(1-Math.cos(t))*1.6}px,0) rotate(${t}rad) scale(${1-Math.min(a,1)*.1}) translateY(-50%) rotate(${sway}deg) translateY(50%)`;
+li.style.zIndex=100-Math.round(a*10);li.style.filter=`brightness(${1-Math.min(a,2)*.28})`;li.style.opacity=a>2.6?0:1;li.classList.toggle('on',i==on&&!!(cv._t||still));li.inert=a>2.5;
+if(!still&&li.firstElementChild)li.firstElementChild.style.transform=`translateX(${-c*dir*6}%) scale(${1+Math.min(a,1)*.14})`});
+const num=st.querySelector('.cvn span'),txt=(on+1)+' / '+n;if(num.textContent!==txt)num.textContent=txt;
+if(cv._t&&(Math.abs(goal-cvPos)>.001||Math.abs(cvV)>.005||cvLock!==null)){cvPrev=now;cvKick()}else cvPrev=0};
+const cvGo=i=>{const cv=document.querySelector('.cv');if(!cv)return;const st=cv.firstElementChild,n=st.querySelectorAll('li').length;if(n<2)return;i=Math.max(0,Math.min(n-1,i));cvLock=i;cvLockAt=performance.now();cvKick();scrollTo({top:scrollY+cv.getBoundingClientRect().top-(parseFloat(getComputedStyle(st).top)||0)+(cv.offsetHeight-st.offsetHeight)*i/(n-1),behavior:'smooth'})};
+(()=>{const g=document.getElementById('g');let x0=null;addEventListener('scroll',cvKick,{passive:true});addEventListener('resize',cvKick);new ResizeObserver(cvKick).observe(g);new MutationObserver(cvKick).observe(g,{childList:true});
+const release=()=>{x0=null;cvDrag=0;cvKick()};
+['wheel','touchstart'].forEach(v=>addEventListener(v,()=>{cvLock=null},{passive:true}));
+g.addEventListener('pointerdown',e=>{swiped=false;cvLock=null;x0=e.target.closest('.cvs')?e.clientX:null});
+g.addEventListener('pointermove',e=>{if(x0===null)return;const dx=e.clientX-x0,li=g.querySelector('.cvs li'),dir=document.documentElement.dir=='rtl'?-1:1;if(li&&Math.abs(dx)>6){cvDrag=Math.max(-1,Math.min(1,-dx*dir/(li.offsetWidth*1.1)));cvKick()}});
+g.addEventListener('pointerup',e=>{if(x0===null)return;const dx=e.clientX-x0;release();if(Math.abs(dx)<40)return;swiped=true;cvGo(cvi+(dx*(document.documentElement.dir=='rtl'?-1:1)<0?1:-1))});
+g.addEventListener('pointercancel',release);
+g.addEventListener('pointerleave',()=>{if(x0!==null)release()});
+g.addEventListener('dragstart',e=>e.preventDefault());
+g.addEventListener('click',e=>{if(!e.target.closest('.cv'))return;const nav=e.target.closest('[data-cv]'),li=e.target.closest('li'),ses=e.target.closest('[data-ses]');if(nav){cvGo(cvi+ +nav.dataset.cv);return}if(swiped||(li&&!li.classList.contains('on'))){e.preventDefault();e.stopPropagation();if(!swiped)cvGo([...li.parentNode.children].indexOf(li));swiped=false;return}const id=ses?ses.dataset.ses:li&&li.dataset.id,to=id&&document.getElementById('sv'+id);if(to&&!e.target.closest('[data-click]'))to.scrollIntoView({behavior:'smooth'})},true)})();
 const closeNav=()=>{const n=document.querySelector('header.nav'),m=n&&n.querySelector('.mb');n&&n.classList.remove('open');m&&m.setAttribute('aria-expanded','false')};
 const show=v=>{closeNav();hv.hidden=v!='h';bv.hidden=v!='b';const f=document.getElementById('fab');if(f&&v!='h')f.classList.remove('on');if(v=='b')scrollTo(0,0)};
 /* "open now" line in the hero: first branch that is open, else when the next one opens */
