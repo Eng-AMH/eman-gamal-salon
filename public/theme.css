@@ -47,7 +47,7 @@
 /* غيّري اسم الملف فقط (ضعي الصورة الجديدة في public/img/) */
 --img-hero:url(/img/hero-front.webp);        /* هيرو ديسكتوب */
 --img-hero-m:url(/img/hero-front.webp);      /* هيرو موبايل */
---img-about:url(/img/about-front.webp);      /* صورة من نحن */
+--img-about:url(/img/facade.webp);      /* صورة من نحن */
 --img-cat:url(/img/cbanner.webp);            /* بانر الكاشير */
 --img-contact:url(/img/facade-sm.webp);      /* خلفية تواصل معنا (موبايل) */
 --img-contact-lg:url(/img/facade.webp);      /* خلفية تواصل معنا (ديسكتوب) */
