@@ -459,3 +459,25 @@ html.intro-go .pub .hero::after{scale:1;transition:scale 2.4s var(--m-out)}
 .pub #about .ft{display:none}
 @keyframes door{from{clip-path:inset(42% 30% 0 30% round 999px 999px 0 0)}to{clip-path:inset(-16px round 0px 0px 0px 0px)}}
 @supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.pub .ab .im{animation:door linear both;animation-timeline:view();animation-range:entry 0% cover 45%}}}
+
+/* ===== قائمة الجلسات: صورة قوس + قائمة أسعار (بديل الرف الدوّار) ===== */
+.mn{display:grid;gap:clamp(1.8rem,4vw,3rem);align-items:center;margin-top:clamp(3.6rem,9vw,7rem);padding-top:clamp(2rem,5vw,3.6rem);border-top:1px solid var(--m-line2)}
+.mn-pic{position:relative;align-self:start;width:min(100%,340px);aspect-ratio:4/5;justify-self:center;overflow:hidden;border-radius:var(--m-arch);border:5px solid var(--e1);outline:1px solid #DBA24F99;outline-offset:7px;background:var(--e1)}
+.mn-pic img,.mn-pic .cfx{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.2s var(--m-out)}
+.mn:hover .mn-pic img{transform:scale(1.045)}
+.mn-body{min-width:0}
+.mn-k{display:flex;align-items:center;gap:.9rem;margin:0 0 .5rem;color:var(--gd);font-size:.88rem;letter-spacing:.08em}
+.mn-k::before{content:"";width:2.8rem;height:1px;background:var(--gold)}
+.mn h3{margin:0 0 clamp(1.2rem,3vw,2rem);font-family:Khallab,serif;font-weight:400;font-size:clamp(1.7rem,3.1vw,2.5rem);line-height:1.65;color:var(--burg);text-wrap:balance}
+.mn-l{list-style:none;margin:0;padding:0;border-top:1px solid var(--m-line2)}
+.mn-l li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1.2rem;row-gap:.35rem;align-items:center;padding:1.15rem 0;border-bottom:1px solid var(--m-line)}
+.mn-n{grid-row:1/3;min-width:0}
+.mn-n h4{margin:0;font-size:clamp(1.05rem,2.2vw,1.22rem);font-weight:500;line-height:1.7;color:var(--m-ink);overflow-wrap:anywhere}
+.mn-n small{display:block;color:var(--m-mut);font-size:.88rem}
+.mn-l .price{align-self:end;justify-self:end;font-weight:500;font-size:clamp(1.1rem,2.2vw,1.3rem);line-height:1.3;letter-spacing:.01em;color:var(--burg);white-space:nowrap}
+.mn-b{align-self:start;justify-self:end;min-height:40px;padding:.3rem 1.15rem;border:1px solid var(--gold);border-radius:999px;background:none;color:var(--burg);font:inherit;font-size:.9rem;cursor:pointer;transition:background-color .25s,color .25s,border-color .25s,transform .12s var(--m-out)}
+.mn-b:hover,.mn-b:focus-visible{background:var(--burg);border-color:var(--burg);color:#fff}
+.mn-b:active{transform:scale(.96)}
+@media(min-width:860px){.mn{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(3rem,7vw,6.5rem)}.mn-pic{width:min(100%,430px);position:sticky;top:calc(var(--nav-h) + 2.2rem)}.mn-l li{grid-template-columns:minmax(0,1fr) auto auto;column-gap:1.6rem}.mn-n{grid-row:auto}.mn-l .price,.mn-b{align-self:center}.mn:nth-of-type(even){grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}.mn:nth-of-type(even) .mn-pic{order:2}}
+@keyframes mnIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.mn-pic{animation:door linear both;animation-timeline:view();animation-range:entry 0% cover 45%}.mn-l li{animation:mnIn linear both;animation-timeline:view();animation-range:entry 0% entry 70%}}}

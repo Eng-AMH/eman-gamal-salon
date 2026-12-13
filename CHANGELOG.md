@@ -1,3 +1,6 @@
+# v5.22 (clear reason when a service has no staff or seat in a branch)
+- The booking page said "All times on this day are full" when a branch had no skilled staff or no seat for a service. `GET /api/slots?why=1` now returns `why: "nostaff"` with the service names, and the page shows them. Files: `src/worker.js`, `public/home.js`, `public/content.js`. No database change. `tests/slots_why.mjs` updated to match.
+
 # v5.21 (About, branches and footer redesign)
 - About: larger headline, booking button and branches link, mask reveal on scroll.
 - Branches: one editorial column per branch with live status and a 24-hour bar showing opening hours and the current time.

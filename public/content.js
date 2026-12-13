@@ -389,6 +389,7 @@ whyClosed:الفرع مقفول في اليوم ده (إجازة). اختاري 
 whyOff:اليوم ده الإجازة الأسبوعية للفرع. اختاري يوم تاني.|This is the branch's weekly day off. Please pick another day.
 whyLate:مفيش مواعيد متاحة النهارده (الوقت فات أو الحجز بيتقفل قبل الموعد بشوية). جرّبي بكرة.|No more times are available today (the booking cut-off has passed). Please try tomorrow.
 whyNone:مفيش مواعيد متاحة للخدمة دي في اليوم ده. جرّبي يوم تاني.|No times are available for this service on this day. Please try another day.
+whyNostaff:الخدمة دي مش متاحة للحجز في الفرع ده حالياً. اختاري فرع تاني أو تواصلي معانا|This service can't be booked at this branch right now. Try another branch or contact us
 whyFull:كل مواعيد اليوم ده ممتلئة. جرّبي يوم تاني.|All times on this day are full. Please try another day.
 whyErr:حصلت مشكلة في تحميل المواعيد. جرّبي تاني.|We could not load the times. Please try again.
 autoCx:الحجز ده اتلغى لأنه ما اتأكدش قبل الميعاد. لو لسه حابة تحجزي، احجزي ميعاد جديد أو كلمي الفرع:|This booking was cancelled because it was not confirmed before the appointment. Please book again or call the branch:

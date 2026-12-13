@@ -994,7 +994,10 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         else if (o.length) why = "full";
         else why = date == cz.date ? "late" : "none";
       }
-      return J({ slots: o, why }, 200, { "cache-control": "no-store" });
+      // "full" is wrong when nobody/no seat in this branch can ever do the service: say so and name it
+    const miss = cx.filter((c) => c.cap < 1 || c.nq < c.need).map((c) => c.sv);
+      if (why == "full" && miss.length) why = "nostaff";
+      return J({ slots: o, why, svc: why == "nostaff" ? miss.map((v) => ({ name_ar: v.name_ar, name_en: v.name_en })) : undefined }, 200, { "cache-control": "no-store" });
     }
     if (!(bid > 0 && sid > 0 && isDate(date))) throw new Error("400");
     const sv = await one(`select * from services where id=? and ${SV_OK}`, sid),
@@ -1048,7 +1051,10 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       else if (o.length) why = "full";
       else why = date == cz.date ? "late" : "none";
     }
-    return J({ slots: o, why }, 200, { "cache-control": "no-store" });
+    // "full" is wrong when nobody/no seat in this branch can ever do the service: say so and name it
+    const miss = cap < 1 || nq < need ? [sv] : [];
+      if (why == "full" && miss.length) why = "nostaff";
+      return J({ slots: o, why, svc: why == "nostaff" ? miss.map((v) => ({ name_ar: v.name_ar, name_en: v.name_en })) : undefined }, 200, { "cache-control": "no-store" });
   }
   if (k == "GET /api/stations") {
     need("admin");
