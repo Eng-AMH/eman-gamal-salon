@@ -177,5 +177,6 @@ SITE.sections.forEach(x=>{const el=document.getElementById(x.id),a=lk&&lk.queryS
 /* transparent header: becomes solid once the page is scrolled a little (CSS in menu.css) */
 (()=>{const n=document.querySelector('header.nav');if(!n)return;let on=null;const f=()=>{const v=scrollY>24;if(v!==on){on=v;n.classList.toggle('stuck',v)}};f();addEventListener('scroll',f,{passive:true})})();
 
-/* intro: once per browser tab, removed as soon as the curtain has left the screen */
-(()=>{const e=document.getElementById('intro');if(!e)return;let seen=0;try{seen=sessionStorage.getItem('intro');sessionStorage.setItem('intro','1')}catch(x){}if(seen||location.hash){e.remove();return}e.onclick=()=>e.remove();setTimeout(()=>e.remove(),3800)})();
+/* intro: plays on a fresh visit and on reload (or with ?intro); skipped when coming back inside the same tab or on a #section link.
+   The element stays until the reveal animations underneath it have finished (4.3s). */
+(()=>{const e=document.getElementById('intro');if(!e)return;let seen=0,nt='';try{seen=sessionStorage.getItem('intro');sessionStorage.setItem('intro','1');nt=(performance.getEntriesByType('navigation')[0]||{}).type||''}catch(x){}const force=/[?&]intro\b/.test(location.search);if(!force&&((seen&&nt!=='reload')||location.hash)){e.remove();return}setTimeout(()=>e.remove(),4300)})();
