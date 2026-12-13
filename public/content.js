@@ -237,6 +237,7 @@ method:الدفع|Method
 empty:لا يوجد عناصر في الطلب|The order is empty
 noData:لا توجد بيانات بعد|No data yet
 secServices:خدماتنا|Our Services
+finT:احجزي ميعادك أونلاين|Book your session online
 aboutT:صالون إيمان جمال في دمياط الجديدة وكفر سعد|Eman Gamal salon in New Damietta and Kafr Saad
 aboutP:اختاري الجلسة والفرع والميعاد من الموقع. السعر ومدة الجلسة مكتوبين قدامك قبل ما تحجزي.|Pick your session, branch and time online. You see the price and length before you book.
 f1:متخصصات محترفات|Expert specialists
@@ -310,6 +311,12 @@ manageBk:إدارة حجزي|Manage my booking
 bkLookup:ابحثي عن حجزك|Find your booking
 refNo:الرقم المرجعي|Reference number
 addSvc:إضافة خدمة أخرى|Add another service
+ordTtl:ترتيب الخدمات|Order of services
+ordHint:رتّبي الخدمات بالأسهم زي ما تحبي، والمواعيد بتتحدث لوحدها طالما الصالون فاضي.|Re-order the services with the arrows; times update automatically as long as the salon is free.
+ordBusy:الصالون مش فاضي بالترتيب ده في الميعاد ده. جرّبي ترتيب تاني أو غيّري الميعاد.|The salon is not free at this time in that order. Try another order or change the time.
+moveUp:تحريك لأعلى|Move up
+moveDown:تحريك لأسفل|Move down
+changeTime:تغيير ميعاد الحجز|Change booking time
 chainNote:الخدمات بتتنفذ ورا بعض بالترتيب ده في نفس اليوم|Services are done one after another, same day
 last4:آخر 4 أرقام من الهاتف|Last 4 digits of phone
 cancelBk:إلغاء الحجز|Cancel booking

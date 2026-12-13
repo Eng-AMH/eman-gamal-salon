@@ -557,3 +557,15 @@ input[type=tel]{text-align:end}
 .bk>*,.wz,.wz-body{min-width:0}.days{max-width:100%}
 @media(max-width:900px){.bk{grid-template-columns:minmax(0,1fr)}}
 html,body{overflow-x:clip}
+
+/* order list / re-order arrows / review actions */
+.ordl{list-style:none;margin:.3rem 0 .6rem;padding:0;display:grid;gap:.5rem}
+.ordl .on{display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:.85rem;flex:none}
+.ordl .sn{flex:1;min-width:0}.ordl .sn b{display:block}
+.mvb{display:inline-flex;gap:.3rem;flex:none}
+.mv{display:inline-grid;place-items:center;width:2.2rem;height:2.2rem;border:1px solid var(--line);border-radius:var(--r-s,8px);background:var(--sheet);color:var(--ink);cursor:pointer;padding:0}
+.mv:disabled{opacity:.35;cursor:default}
+.mv.up .ic{transform:rotate(90deg)}.mv.dn .ic{transform:rotate(-90deg)}
+.svi .mvb{margin-inline-start:auto}
+.sr1 .mvb{align-self:center}
+.rvact{display:grid;gap:.6rem;margin-top:1rem}.rvact .btn{width:100%;min-height:50px;justify-content:center}

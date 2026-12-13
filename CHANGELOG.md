@@ -1,3 +1,16 @@
+# v5.21 (About, branches and footer redesign)
+- About: larger headline, booking button and branches link, mask reveal on scroll.
+- Branches: one editorial column per branch with live status and a 24-hour bar showing opening hours and the current time.
+- Footer: booking call, section links, large wordmark that reveals letter by letter.
+- Files: `finale.css`, `finale.js` (new), `home.js` (branch template), `index.html`, `content.js` (`finT`). No server, API or database change.
+
+# v5.20 (multi-service booking: order list with times, re-order, Confirm + Change time)
+- **Every service now shows its own time.** When a booking has 2+ services, the day/time step shows an "Order of services" list under the times (after a start time is chosen), the review step lists each service as `start -> end`, and the success screen lists each service with its time.
+- **Customers can re-order the services with up/down arrows** (step 1, step 2 and the review step). With a start time already chosen, the new order is only accepted if the salon is free at that time in that order: the page asks `GET /api/slots` with the new order and checks that the chosen time is still free; otherwise nothing changes and a message explains why (`ordBusy`). `POST /api/book` already ran the services in the order of `service_ids` and re-checks everything, so **no server/API/database change**.
+- **Review step has two buttons: "Confirm booking" and "Change booking time"** (the second goes back to the day/time step and keeps the chosen services and order). The duplicate confirm button in the bottom bar is hidden on this step.
+- Files: `home.js` (`chainRows`, `mvBtns`, `ordHtml`, `H.svMv`, `H.chTime`), `content.js` (`ordTtl`, `ordHint`, `ordBusy`, `moveUp`, `moveDown`, `changeTime`), `app.css`. Service-worker cache bumped (shell-v5-29).
+- Test: new browser check `tests/ui/reorder.py` (16 checks). `ui2.py` and `multi_book.mjs` still pass.
+
 # v5.19 (full UX redesign: public site, booking flow, my booking, cashier, admin)
 - **Fixed: the admin panel did not load at all.** `app.js` (v5.18) and `admin.js` both declared `const hm`, which is a SyntaxError in the shared script scope. One shared, null-safe `hm` now lives in `app.js`.
 - **Fixed: "why are there no times" showed raw codes** (`whypast`, `whyfull`...) instead of the sentence. New helper `whyT()` in `app.js`, used by the booking flow and the manual-booking modal.
