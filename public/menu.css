@@ -1,29 +1,393 @@
-.nav,#hv,#fab{--z:url(/img/zakhrafa.svg);--btn-bg:#f58220;--btn-bg-h:#ffa24a;--btn-ink:#330603;--gold:#f58220;--gold2:#ffc27a}
-.nav{background:var(--z),#4a0805}
-#hv{background:var(--z),#7d120b;color:#fff0da}
-#hv .band,#hv .band.alt{background:none}
-#hv .band.alt,#hv .foot{background:var(--z),linear-gradient(#4a0805,#4a0805)}
-#hv .hero{display:flex;flex-direction:column-reverse;align-items:center;gap:28px;padding:32px 20px 48px;text-align:center;min-height:0;background:var(--z),radial-gradient(90% 60% at 50% 25%,#e8581a,#7d120b)}
-#hv .hero::after{display:none}
-#hv .hero::before{content:"";position:static;width:min(330px,82vw);aspect-ratio:4/5;flex:none;border-radius:999px 999px 10px 10px;background:var(--img-hero) var(--hero-pos)/cover;border:3px solid #ffc27a;outline:2px solid #f58220;outline-offset:9px;box-shadow:0 30px 60px -20px #2a0200;animation:arch 1.4s cubic-bezier(.7,0,.2,1) both}
-#hv .hero .tx{position:static;margin:0;padding:0;max-width:560px}
-#hv .hero h1{font-family:var(--fr);font-size:clamp(2.6rem,10vw,4.6rem);color:#fff0da;text-shadow:0 3px 0 #4a0805}
-#hv .hacts{justify-content:center}
-@keyframes arch{from{clip-path:inset(100% 30% 0 30% round 999px 999px 0 0)}to{clip-path:inset(-20px round 0)}}
-@media(min-width:860px){#hv .hero{flex-direction:row;justify-content:center;gap:9%}#hv .hero::before{order:-1;width:380px}}
-#cats button{border:1px solid #ffc27a66;border-radius:99px;color:#fff0da;background:#4a080599}
-#cats button.on{background:#f58220;color:#330603;border-color:#f58220}
-#g.mw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:88px 56px;margin-top:40px}
-.world{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
-.arch{margin:0 0 -36px;width:min(340px,84%);aspect-ratio:4/5;border-radius:999px 999px 8px 8px;border:3px solid #ffc27a;outline:10px solid #4a0805;box-shadow:0 0 0 12px #f58220,0 34px 50px -18px #2a0200;overflow:hidden;display:grid;place-items:center;background:#4a0805;clip-path:inset(45% 22% 0 22% round 999px 999px 0 0);transition:clip-path 1.1s cubic-bezier(.7,0,.2,1)}
-.arch img{width:100%;height:100%;object-fit:cover;transform:scale(1.35);transition:transform 1.6s cubic-bezier(.2,.7,.2,1)}
-.world.in .arch{clip-path:inset(-20px round 0)}.world.in img{transform:none}
-.world h3{position:relative;font:400 2rem/1.35 var(--fr);background:#f58220;color:#330603;padding:.35em 1em .45em;border:2px solid #ffc27a;border-radius:6px;box-shadow:0 8px 0 #4a0805;max-width:96%;text-wrap:balance}
-.ladder{display:flex;align-items:flex-end;gap:8px;width:100%;height:150px;margin-top:28px;touch-action:pan-y}
-.ladder button{flex:1;min-width:0;height:calc(56px + var(--h)*94px);border:2px solid #ffc27a66;border-bottom:0;border-radius:99px 99px 0 0;background:var(--z,url(/img/zakhrafa.svg)),#4a0805;color:#ffc27a;font-weight:700;font-size:.9rem;cursor:pointer;align-content:start;padding-top:14px;transition:background-color .35s,transform .35s,color .2s}
-.ladder button[aria-checked=true]{background-color:#f58220;color:#330603;border-color:#fff0da;transform:translateY(-8px)}
-.pick{width:100%;background:#fff0da;color:#330603;border-radius:0 0 18px 18px;border-top:6px double #c8321b;padding:20px 16px;display:grid;gap:6px;justify-items:center;min-height:190px}
-.pick h4{font-size:1.1rem}.pick strong{font:700 2rem/1.2 var(--fb);color:#a51d10}
-.pick .btn{width:100%;margin-top:8px}
-.pick.sw>*{animation:sw .45s both}@keyframes sw{from{opacity:0;transform:translateY(10px)}}
-@media(prefers-reduced-motion:reduce){.arch,.arch img{transition:none;clip-path:none;transform:none}#hv .hero::before,.pick.sw>*{animation:none}}
+/* ==========================================================================
+   menu.css — public menu only (header, hero, services, about, branches, footer).
+   Loaded by index.html only, after app.css. Every rule is scoped to body.pub and
+   to the public containers (header.nav, #hv, .fab), so the booking view (#bv),
+   cashier, admin and /b pages are untouched.
+   Palette comes from theme.css tokens; nothing global is redefined here.
+   Direction: "the salon's arches" — the arched mirror and arched windows of the
+   real space become the one recurring shape (hero + about frame); the service
+   list is a printed price menu on warm paper, between the dark rooms.
+   ========================================================================== */
+
+body.pub #hv{
+  --m-paper:var(--card-bg);                                   /* #FBF6F0 */
+  --m-paper2:color-mix(in srgb,var(--cream) 38%,var(--card-bg));
+  --m-ink:var(--card-ink);
+  --m-mut:#6a4836;                                            /* same brown app.css uses on cards */
+  --m-line:#8f5a2633;--m-line2:#8f5a2666;
+  --m-accent:var(--rose);                                     /* text-safe terracotta on paper */
+  --m-out:cubic-bezier(.16,1,.3,1);
+  --m-arch:999px 999px 4px 4px;
+}
+/* the header sits outside #hv and only needs the easing curve */
+body.pub header.nav{--m-out:cubic-bezier(.16,1,.3,1)}
+
+/* ------------------------------------------------------------------ header */
+.pub .nav{height:var(--nav-h);padding-block:0;border-bottom:0;box-shadow:0 1px 0 #DBA24F33}
+.pub .nav .brand{transition:opacity .2s}
+.pub .nav .brand:hover{opacity:.88}
+.pub .lk{gap:2.2rem}
+.pub .lk a{font-size:.94rem;letter-spacing:.01em;padding:.55rem 0}
+.pub .lk a::after,.pub .lk a.on::after{content:'';position:absolute;inset:auto 0 .15rem;height:1px;background:var(--gold);transform:scaleX(0);transform-origin:100% 50%;transition:transform .32s var(--m-out)}
+[dir=ltr] .pub .lk a::after{transform-origin:0 50%}
+.pub .lk a:hover::after,.pub .lk a.on::after{transform:scaleX(1)}
+.pub .nav .ib{border-radius:4px;transition:color .18s,background-color .18s}
+.pub .nav .btn.sm{border-radius:4px;letter-spacing:.01em}
+.pub .nav .btn,.pub .hero .btn,.pub .cc .btn,.pub #services .btn{transition:background-color .2s,border-color .2s,color .2s,transform .12s var(--m-out)}
+:is(.pub .nav,.pub #hv,.pub .fab) .btn:active{transform:scale(.97)}
+
+/* ------------------------------------------------------------------- hero */
+.pub .hero{
+  display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center;
+  gap:clamp(2rem,6vw,6rem);min-height:0;overflow:hidden;
+  padding:clamp(2.2rem,6vh,4.2rem) max(var(--band-x),calc((100% - var(--wrap-max))/2));
+  background:var(--e1);
+}
+.pub .hero::before{content:none}
+/* the arch: photo framed as the salon's arched mirror, with a fine offset keyline */
+.pub .hero::after,[dir=ltr] .pub .hero::after{
+  grid-column:2;grid-row:1;position:static;inset:auto;z-index:0;
+  justify-self:center;height:min(600px,calc(100svh - var(--nav-h) - 6.5rem));min-height:380px;aspect-ratio:5/6;
+  border-radius:var(--m-arch);background:var(--img-hero) 33% 40%/cover no-repeat,var(--hero-bg);
+  outline:1px solid #DBA24F8c;outline-offset:12px;transform:none;
+}
+.pub .hero .tx{grid-column:1;grid-row:1;margin:0;max-width:34rem;padding:0;gap:1.15rem}
+.pub .hero .tx::before{content:'';width:3.4rem;height:1px;background:var(--gold)}
+.pub .hero h1{font-size:clamp(2.7rem,4.8vw,4.3rem);font-weight:500;line-height:1.3;text-shadow:none;color:var(--hero-ink)}
+[lang=ar] .pub .hero h1{font-size:clamp(2.9rem,5.4vw,4.6rem);line-height:1.5}
+.pub .hero p{font-size:1.1rem;max-width:30ch;text-shadow:none;color:var(--hero-ink2)}
+.pub .hero .hacts{margin-top:.6rem}
+.pub .hero .btn{border-radius:4px;min-height:52px}
+.pub .hero .btn.ghost{background:transparent;border-color:#DBA24F8c;color:var(--hero-ink);backdrop-filter:none}
+.pub .hero .btn.ghost:hover{background:#DBA24F1f;border-color:var(--gold)}
+.pub .hopen{width:100%;margin-top:.9rem;padding-top:1.1rem;border-top:1px solid var(--hair)}
+.pub .hopen.on i{box-shadow:none}
+@keyframes mRise{from{opacity:0;transform:translateY(14px)}}
+.pub .hero .tx>*{animation:mRise .7s var(--m-out) both}
+.pub .hero .tx>:nth-child(2){animation-delay:.05s}.pub .hero .tx>:nth-child(3){animation-delay:.12s}
+.pub .hero .tx>:nth-child(4){animation-delay:.19s}.pub .hero .tx>:nth-child(5){animation-delay:.26s}
+
+/* --------------------------------------------------------------- services */
+.pub #services{--btn-bg:var(--action);--btn-bg-h:var(--action-2);--btn-ink:var(--on-action);--focus:var(--rose);
+  background:var(--m-paper);color:var(--m-ink);padding-block:clamp(56px,8vw,104px) clamp(56px,7vw,96px);border-top:1px solid var(--gold)}
+.pub #services .sh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,25rem);align-items:end;gap:1rem 3rem;margin:0 0 clamp(1.6rem,3vw,2.6rem)}
+.pub #services .sh h2{font-size:clamp(2.5rem,5vw,4rem);line-height:1.35;color:var(--burg);font-weight:400}
+.pub #services .sh h2::before{content:'';display:block;width:3.4rem;height:1px;background:var(--terra);margin-bottom:1rem}
+.pub #services .sh p{color:var(--m-mut);max-width:none;padding-bottom:.5rem}
+
+/* sticky bar: categories + search, one row on desktop */
+.pub #services .svbar{top:var(--nav-h);background:var(--m-paper);border-block:1px solid var(--m-line);margin:0 calc(var(--band-x)*-1) .4rem;padding:.35rem var(--band-x);gap:1.5rem}
+.pub #services .pills{gap:0;padding-inline:1.1rem;scroll-padding-inline:1.1rem;-webkit-mask-image:linear-gradient(to right,transparent,#000 1.1rem,#000 calc(100% - 1.1rem),transparent);mask-image:linear-gradient(to right,transparent,#000 1.1rem,#000 calc(100% - 1.1rem),transparent)} /* soft edges say "this strip scrolls" */
+.pub #services .pills button{border-radius:0;min-height:48px;padding:.4rem .85rem;color:var(--m-mut);font-weight:500;background:none;transition:color .2s}
+.pub #services .pills button:hover:not(.on){background:none;color:var(--m-ink)}
+.pub #services .pills button .ic{color:var(--terra);transition:transform .3s var(--m-out)}
+.pub #services .pills button:hover .ic{transform:translateY(-1px)}
+.pub #services .pills .on{background:none;color:var(--burg);font-weight:700}
+.pub #services .pills button::after,.pub #services .pills .on::after{content:'';position:absolute;inset:auto .85rem 0;height:2px;background:var(--terra);transform:scaleX(0);transform-origin:100% 50%;transition:transform .34s var(--m-out)}
+[dir=ltr] .pub #services .pills button::after{transform-origin:0 50%}
+.pub #services .pills .on::after{transform:scaleX(1)}
+.pub #services .sbar{flex:0 0 210px}
+.pub #services .sbar .ic{color:var(--m-mut)}
+.pub #services .sbar input{background:transparent;border:0;border-bottom:1px solid var(--m-line2);border-radius:0;color:var(--m-ink);padding-inline-start:2.3rem;transition:background-color .2s,box-shadow .2s}
+.pub #services .sbar input::placeholder{color:var(--m-mut);opacity:.85}
+.pub #services .sbar input:hover{border-color:var(--m-mut)}
+.pub #services .sbar input:focus{border-color:var(--rose);background:var(--m-paper2);box-shadow:0 1px 0 0 var(--rose)}
+.pub #services .sbar input:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+
+/* the list: a two-column printed menu, hairline rules instead of boxes */
+.pub #services .sg{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(2rem,5vw,4.5rem);align-items:start}
+.pub #services .sc{background:none;color:var(--m-ink);border-radius:0;overflow:visible;display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);column-gap:1.4rem;align-items:stretch;padding:1.7rem 0;border-top:1px solid var(--m-line)}
+.pub #services .sc:nth-child(-n+2){border-top:0}
+.pub #services .sc .ph{aspect-ratio:4/5;border-radius:3px;background:#8a3a27}
+.pub #services .sc .ph img{transition:transform .9s var(--m-out)}
+.pub #services .sc .bd{padding:.15rem 0 0;gap:.5rem;min-width:0}
+.pub #services .sc h4{font-size:1.18rem;line-height:1.55;font-weight:600;color:var(--m-ink)}
+[lang=en] .pub #services .sc h4{font-family:var(--fd);font-weight:400;font-size:1.45rem;line-height:1.3;letter-spacing:.01em}
+.pub #services .mt{color:var(--m-mut);font-size:.88rem}
+.pub #services .mt .ic{color:var(--terra)}
+.pub #services .buy{border:0;padding-top:.8rem;flex-wrap:wrap}
+.pub #services .price{font-size:1.3rem;font-weight:700;color:var(--burg);line-height:1.2}
+.pub #services .fr{display:grid;gap:.05rem;margin-top:auto}
+.pub #services .fr .from{font-size:.8rem;font-weight:500;color:var(--m-mut)}
+.pub #services .btn{border-radius:3px}
+.pub #services .btn.sm{min-height:42px;padding:.4em 1.15em}
+
+/* fallback tile for services without a photo: brand monogram on burgundy, same proportions */
+.pub #services .ph.np{background:linear-gradient(165deg,var(--burg),var(--e1));color:var(--gold2)}
+.pub #services .ph.np::before{content:'';position:absolute;inset:20%;background:var(--img-logo) center/contain no-repeat;opacity:.14}
+.pub #services .ph.np::after{content:'';position:absolute;inset:8px;border:1px solid #DBA24F59;border-radius:2px}
+.pub #services .ph.np .ic{position:relative;width:2rem;height:2rem;stroke-width:1.3}
+
+/* stages: a fine price list that opens under the card */
+.pub #services .stg{grid-column:1/-1;margin:1.1rem 0 0;padding:0;border:0}
+.pub #services .stg summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:50px;padding:.5rem 1.1rem;border:1px solid var(--m-line2);border-radius:3px;color:var(--burg);font-weight:600;font-size:.95rem;cursor:pointer;background:transparent;
+  transition:background-color .25s,border-color .25s,color .25s}
+.pub #services .stg summary::after{content:'';width:.55rem;height:.55rem;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .35s var(--m-out)}
+.pub #services .stg summary:hover{background:var(--m-paper2);border-color:var(--burg)}
+.pub #services .stg summary:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.pub #services .stg[open] summary{background:var(--burg);border-color:var(--burg);color:var(--on-action)}
+.pub #services .stg[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.pub #services .sc:has(.stg[open]){border-top-color:var(--terra)}
+.pub #services .stg ul{margin:0;display:grid;gap:0}
+.pub #services .stg li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:.2rem 1.2rem;padding:.9rem .2rem;background:none;border:0;border-bottom:1px solid var(--m-line);border-radius:0;color:var(--m-ink);font-size:.95rem}
+.pub #services .stg li .sn{display:grid;gap:.15rem;text-align:start}
+.pub #services .stg li b{font-weight:600;line-height:1.55}
+.pub #services .stg li small{display:flex;align-items:center;gap:.35rem;color:var(--m-mut);font-size:.82rem}
+.pub #services .stg li small .ic{color:var(--terra);width:1em;height:1em}
+.pub #services .stg li .sprice{font-weight:700;font-size:1.08rem;color:var(--burg);white-space:nowrap}
+.pub #services .stg li .btn{min-height:40px;padding:.3em 1.05em;font-size:.86rem}
+@keyframes mLi{from{opacity:0;transform:translateY(-6px)}}
+.pub #services .stg[open] li{animation:mLi .42s var(--m-out) both}
+.pub #services .stg[open] li:nth-child(2){animation-delay:.04s}.pub #services .stg[open] li:nth-child(3){animation-delay:.08s}
+.pub #services .stg[open] li:nth-child(4){animation-delay:.12s}.pub #services .stg[open] li:nth-child(5){animation-delay:.16s}
+.pub #services .stg[open] li:nth-child(n+6){animation-delay:.2s}
+@supports (interpolate-size:allow-keywords) and selector(::details-content){
+  .pub #services .stg{interpolate-size:allow-keywords}
+  .pub #services .stg::details-content{height:0;overflow:clip;transition:height .45s var(--m-out),content-visibility .45s allow-discrete}
+  .pub #services .stg[open]::details-content{height:auto}
+}
+
+/* category switch: cards settle in once (class added by render() only when the category changes) */
+@keyframes mCard{from{opacity:0;transform:translateY(12px)}}
+.pub #services .sg.sw .sc{animation:mCard .5s var(--m-out) both}
+.pub #services .sg.sw .sc:nth-child(2){animation-delay:.05s}.pub #services .sg.sw .sc:nth-child(3){animation-delay:.1s}
+.pub #services .sg.sw .sc:nth-child(4){animation-delay:.15s}.pub #services .sg.sw .sc:nth-child(n+5){animation-delay:.2s}
+
+@media(hover:hover){
+  .pub #services .sc:hover .ph img{transform:scale(1.05)}
+  .pub #services .sc .ph:not(.np)::after{content:'';position:absolute;inset:9px;border:1px solid #F1CB8Bcc;border-radius:1px;opacity:0;transition:opacity .45s var(--m-out);pointer-events:none}
+  .pub #services .sc:hover .ph:not(.np)::after{opacity:1}
+}
+
+/* skeleton + empty states on paper */
+.pub #services .sk{min-height:210px;border-radius:3px;background:linear-gradient(100deg,#8f5a2610 30%,#8f5a2622 50%,#8f5a2610 70%) 0 0/220% 100%}
+body.dk.pub #services .er{border-color:var(--m-line2);color:var(--m-mut);border-radius:3px}
+body.dk.pub #services .er .btn.s{background:transparent;border-color:var(--burg);color:var(--burg)}
+body.dk.pub #services .er .btn.s:hover{background:var(--burg);color:var(--on-action)}
+
+/* ------------------------------------------------------------------ about */
+.pub #about{padding-block:clamp(64px,9vw,120px)}
+.pub .ab{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(3rem,7vw,6.5rem)}
+.pub .ab .im{aspect-ratio:4/3.2;border-radius:var(--m-arch);margin:14px;outline:1px solid #DBA24F8c;outline-offset:12px;background-position:center 30%}
+.pub .ab .sh{margin-bottom:.8rem}
+.pub .ab .sh h2{display:flex;align-items:center;gap:.9rem;font:600 .95rem var(--fb);color:var(--gold);letter-spacing:.02em}
+.pub .ab .sh h2::before{content:'';width:2.6rem;height:1px;background:var(--gold)}
+.pub .ab h3{font-size:clamp(1.9rem,3vw,2.6rem);line-height:1.6;font-weight:400;color:var(--hero-ink)}
+.pub .ab p{max-width:52ch}
+.pub .ft{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem;margin-top:2rem;padding-top:1.6rem}
+.pub .ft div{grid-template-columns:1fr;row-gap:.2rem}
+.pub .ft .ic{grid-row:auto;margin:0 0 .5rem}
+
+/* ----------------------------------------------------- branches / contact */
+.pub #contact{padding-block:clamp(64px,9vw,112px);background:linear-gradient(180deg,var(--e1),var(--dk-bg))} /* flat tone instead of the fixed facade photo: no per-scroll repaint, no 150 KB download, and the sign no longer ghosts behind the text */
+.pub #contact .sh{margin-bottom:clamp(1.4rem,3vw,2.4rem)}
+.pub #contact .sh h2{font-size:clamp(2.3rem,4.4vw,3.6rem);font-weight:400;color:var(--hero-ink)}
+.pub #contact .sh h2::before{content:'';display:block;width:3.4rem;height:1px;background:var(--gold);margin-bottom:1rem}
+.pub .cg{grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:0;border-top:1px solid var(--hair)}
+.pub .cc{background:none;border:0;border-radius:0;padding:2rem 0;gap:.9rem}
+.pub .cc+.cc{border-inline-start:1px solid var(--hair);padding-inline-start:clamp(1.5rem,4vw,3.5rem)}
+.pub .cc:not(:last-child){padding-inline-end:clamp(1.5rem,4vw,3.5rem)}
+@media(max-width:760px){.pub .cc+.cc{border-inline-start:0;border-top:1px solid var(--hair);padding-inline-start:0}.pub .cc:not(:last-child){padding-inline-end:0}}
+.pub .cc h4{font-family:var(--fr);font-weight:400;font-size:clamp(1.7rem,2.6vw,2.2rem);line-height:1.4;color:var(--gold2)}
+[lang=en] .pub .cc h4{font-family:var(--fd)}
+.pub .cc p{padding-block:.15rem}
+.pub .cc .row2{margin-top:.7rem;gap:.55rem}
+.pub .cc .row2>.btn:first-child{flex:1 1 100%;min-height:48px;border-radius:4px}
+.pub .cc .row2>.btn.o{flex:1 1 0;min-width:0;border-radius:4px;padding-inline:.6em}
+.pub .cc .btn.o{border-color:#DBA24F66}
+.pub .cc .btn.o:hover{border-color:var(--gold);background:#DBA24F1f}
+.pub #soc{margin-top:2rem;padding-top:1.4rem;border-top:1px solid var(--hair)}
+.pub #soc .btn{border-radius:4px}
+
+/* ----------------------------------------------------------------- footer */
+.pub .foot{padding:3rem 1rem 3rem;gap:1.1rem;background:#0d0605}
+
+/* ---------------------------------------------------------------- tablets */
+@media(max-width:1100px){
+  .pub .lk{gap:1.5rem}
+  .pub #services .sc{grid-template-columns:minmax(0,34%) minmax(0,1fr);column-gap:1.1rem}
+}
+@media(max-width:900px){
+  /* header: [menu] [brand, truly centred] [book]; language switch lives in the menu */
+  .pub .nav{grid-template-columns:1fr auto 1fr;grid-template-areas:'m b a';padding:0 .7rem;gap:.3rem}
+  .pub .nav .mb{justify-self:start}
+  .pub .nav .ac{justify-self:end}
+  .pub .nav .ac>:not(.btn){display:none}
+  .pub .nav .ac .btn{display:inline-flex;min-height:38px;padding:.3em .9em;font-size:.84rem;margin:0}
+  .pub .nav .brand .wm{width:132px}.pub .nav .brand .mk{width:42px}.pub .nav .brand{gap:.45rem}
+  .pub .nav .lk{display:flex;visibility:hidden;opacity:0;transform:translateY(-8px);pointer-events:none;padding:.2rem 1.2rem 1.1rem;box-shadow:0 24px 40px -24px #000;
+    transition:opacity .22s var(--ease),transform .32s var(--m-out),visibility 0s linear .32s}
+  .pub .nav.open .lk{visibility:visible;opacity:1;transform:none;pointer-events:auto;transition-delay:0s}
+  .pub .lk{gap:0}
+  .pub .lk a{font-size:1.05rem;padding:.95rem 0}
+  .pub .lk a::after,.pub .lk a.on::after{display:none}
+  .pub .lk a.on{color:var(--gold)}
+
+  /* hero: arch on top, text below, CTAs inside the first screen */
+  .pub .hero{grid-template-columns:1fr;gap:1.9rem;padding:1.6rem 1.1rem 2.4rem;justify-items:stretch}
+  .pub .hero::after,[dir=ltr] .pub .hero::after{grid-column:1;grid-row:1;height:auto;min-height:0;width:calc(100% - 24px);max-width:400px;aspect-ratio:6/5;margin:12px 12px 0;justify-self:center;background-position:33% 42%}
+  .pub .hero .tx{grid-column:1;grid-row:2;max-width:none;gap:.9rem}
+  .pub .hero h1{font-size:clamp(2.4rem,9.5vw,3.2rem)}
+  [lang=ar] .pub .hero h1{font-size:clamp(2.6rem,10.5vw,3.5rem);line-height:1.45}
+  .pub .hero p{font-size:1.02rem}
+  .pub .hero .hacts{width:100%;margin-top:.3rem}.pub .hero .hacts .btn{flex:1;padding-inline:1rem}
+
+  /* services (.band uses 16px side padding at this width, so the full-bleed strip must use the same value) */
+  .pub #services{--band-x:16px;padding-top:clamp(44px,9vw,64px)}
+  .pub #services .sh{grid-template-columns:1fr;gap:.6rem;margin-bottom:1.3rem}
+  .pub #services .sh h2{font-size:clamp(2.3rem,9vw,3rem)}
+  .pub #services .sh p{padding-bottom:0}
+  /* search scrolls away; only the category strip stays pinned (one 52px row instead of two) */
+  .pub #services .wrap{display:flex;flex-direction:column}
+  .pub #services .svbar{display:contents}
+  .pub #services .sh{order:0}
+  .pub #services .sbar{order:1;flex:none;width:100%;margin-bottom:.4rem}
+  .pub #services .pills{order:2;flex:none;position:sticky;top:var(--nav-h);z-index:20;background:var(--m-paper);margin:0 calc(var(--band-x)*-1);padding-inline:calc(var(--band-x) + .1rem);border-block:1px solid var(--m-line);width:auto}
+  .pub #services .sg{order:3;grid-template-columns:minmax(0,1fr);margin-top:.2rem}
+  .pub #services .sc:nth-child(-n+2){border-top:1px solid var(--m-line)}.pub #services .sc:first-child{border-top:0}
+  .pub #services .sc{grid-template-columns:112px minmax(0,1fr);column-gap:1rem;padding:1.3rem 0}
+  .pub #services .sc .ph{aspect-ratio:3/4}
+  .pub #services .sc h4{font-size:1.06rem}
+  [lang=en] .pub #services .sc h4{font-size:1.3rem}
+  .pub #services .price{font-size:1.18rem}
+  .pub #services .buy{gap:.5rem .8rem}
+  .pub #services .stg{margin-top:.95rem}
+
+  /* about / contact */
+  .pub .ab{grid-template-columns:1fr;gap:2.4rem}
+  .pub .ab .im{aspect-ratio:5/4;margin:12px 12px 4px}
+  .pub .ft{grid-template-columns:1fr;gap:1.1rem}
+  .pub .ft div{grid-template-columns:auto 1fr;column-gap:1rem;row-gap:0}.pub .ft .ic{grid-row:span 2;margin:.15rem 0 0}
+  .pub .foot{padding-bottom:6rem}
+  .pub .fab{background:#120807f7}
+}
+@media(max-width:560px){
+  .pub #services .stg li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'n p' 'n b';gap:.35rem 1rem;align-items:start}
+  .pub #services .stg li .sn{grid-area:n}.pub #services .stg li .sprice{grid-area:p;text-align:end}.pub #services .stg li .btn{grid-area:b;justify-self:end}
+}
+@media(max-width:380px){
+  .pub .nav .brand .wm{width:112px}.pub .nav .brand .mk{width:36px}
+  .pub #services .sc{grid-template-columns:96px minmax(0,1fr)}
+  .pub .cc .row2>.btn.o{font-size:.82rem}
+}
+
+/* ==========================================================================
+   v2 — signature shapes & motion. Same scope rules as above (nothing outside
+   header.nav, #hv, .fab).
+   ========================================================================== */
+
+/* ---- buttons: capsules with a fill sweep and a nudging arrow (no flat rectangles) ---- */
+:is(.pub .nav,.pub #hv,.pub .fab) .btn{
+  --sw:var(--btn-bg-h);--arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12H4M10 6l-6 6 6 6'/%3E%3C/svg%3E");
+  position:relative;isolation:isolate;overflow:hidden;border-radius:999px;letter-spacing:.01em;
+  box-shadow:inset 0 0 0 3px transparent;
+  transition:color .25s,border-color .25s,box-shadow .35s var(--m-out),transform .15s var(--m-out)}
+:is(.pub .nav,.pub #hv,.pub .fab) .btn::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--sw);transform:translateX(101%);transition:transform .5s var(--m-out)}
+[dir=ltr] :is(.pub .nav,.pub #hv,.pub .fab) .btn::before{transform:translateX(-101%)}
+:is(.pub .nav,.pub #hv,.pub .fab) .btn:is(:hover,:focus-visible)::before{transform:none}
+:is(.pub .nav,.pub #hv,.pub .fab) .btn:hover{background-color:var(--btn-bg);border-color:var(--btn-bg)}
+:is(.pub .nav,.pub #hv,.pub .fab) .btn:is(.o,.ghost){--sw:#DBA24F33;background:transparent}
+:is(.pub .nav,.pub #hv,.pub .fab) .btn:is(.o,.ghost):hover{background:transparent;border-color:var(--gold)}
+.pub #services .btn:not(.o):not(.s){--sw:var(--rose)}
+.pub #services .er .btn.s{--sw:var(--burg);background:transparent}
+.pub #services .er .btn.s:hover{background:transparent;color:var(--on-action)}
+/* inner keyline on the filled gold buttons: a "jewellery" detail that appears on hover */
+.pub :is(.nav .btn.sm,.hero .btn:not(.ghost),.cc .row2>.btn:first-child):hover{box-shadow:inset 0 0 0 3px var(--e1),inset 0 0 0 4px #1d0807}
+:is(.pub .hero .btn:not(.ghost),.pub .cc .row2>.btn:first-child,.pub .buy .btn,.pub .stg li .btn)::after{content:'';width:1.05em;height:1.05em;flex:none;background:currentColor;-webkit-mask:var(--arrow) center/contain no-repeat;mask:var(--arrow) center/contain no-repeat;transition:transform .4s var(--m-out)}
+[dir=ltr] :is(.pub .hero .btn:not(.ghost),.pub .cc .row2>.btn:first-child,.pub .buy .btn,.pub .stg li .btn)::after{transform:scaleX(-1)}
+:is(.pub .hero .btn:not(.ghost),.pub .cc .row2>.btn:first-child,.pub .buy .btn,.pub .stg li .btn):hover::after{transform:translateX(-4px)}
+[dir=ltr] :is(.pub .hero .btn:not(.ghost),.pub .cc .row2>.btn:first-child,.pub .buy .btn,.pub .stg li .btn):hover::after{transform:scaleX(-1) translateX(-4px)}
+.pub .hero .btn{min-height:56px;padding-inline:2rem}
+.pub .cc .row2>.btn:first-child{min-height:52px}
+.pub .cc .row2>.btn.o{border-radius:999px}
+.pub #soc .btn{border-radius:999px}
+.pub #services .btn.sm,.pub .stg li .btn{padding-inline:1.1em}
+
+/* floating mobile booking pill instead of a full-width bar */
+.pub .fab{background:none;border:0;padding:.6rem 1rem calc(.8rem + env(safe-area-inset-bottom,0px));pointer-events:none}
+.pub .fab .btn{pointer-events:auto;box-shadow:0 14px 30px -12px #000c,0 0 0 1px #DBA24F55}
+
+/* ---- category chips + search capsule ---- */
+.pub #services .pills{gap:.5rem;align-items:center}
+.pub #services .pills button{min-height:42px;padding:.3rem 1rem;border:1px solid var(--m-line2);border-radius:999px;background:transparent;color:var(--m-ink);
+  transition:background-color .3s var(--m-out),color .3s,border-color .3s,transform .15s var(--m-out)}
+.pub #services .pills button:hover:not(.on){background:var(--m-paper2);border-color:var(--burg);color:var(--burg)}
+.pub #services .pills button:active{transform:scale(.97)}
+.pub #services .pills button::after,.pub #services .pills .on::after{content:none}
+.pub #services .pills .on{background:var(--burg);border-color:var(--burg);color:var(--on-action)}
+.pub #services .pills .on .ic{color:var(--gold2)}
+.pub #services .svbar{padding-block:.55rem}
+.pub #services .sbar input{border:1px solid var(--m-line2);border-radius:999px;background:var(--m-paper2);padding-inline-start:2.7rem;min-height:44px}
+.pub #services .sbar .ic{inset-inline-start:1.05rem}
+.pub #services .sbar input:focus{background:var(--m-paper);border-color:var(--burg);box-shadow:0 0 0 3px #5E141026}
+.pub #services .sbar input:focus-visible{outline:0}
+
+/* ---- every photo is an arch: one shape for the whole system ---- */
+.pub #services .sc .ph{border-radius:var(--m-arch)}
+.pub #services .sc .ph::after{border-radius:var(--m-arch)}
+.pub #services .ph.np::after{border-radius:var(--m-arch);inset:9px}
+@media(hover:hover){.pub #services .sc .ph:not(.np)::after{inset:9px;border-radius:var(--m-arch)}}
+.pub #services .stg summary{border-radius:999px;padding-inline:1.5rem}
+.pub #services .stg li{padding-block:1rem}
+
+/* ---- hero: warm light behind the arch + a second, smaller arch overlapping it ---- */
+.pub .hero{background:radial-gradient(55% 75% at 27% 52%,#C0622F2e,transparent 72%),var(--e1);padding-bottom:calc(clamp(2.2rem,6vh,4.2rem) + 3rem)}
+[dir=ltr] .pub .hero{background:radial-gradient(55% 75% at 73% 52%,#C0622F2e,transparent 72%),var(--e1)}
+.pub .hero::before{content:'';display:block;grid-column:2;grid-row:1;justify-self:end;align-self:end;position:relative;z-index:2;
+  width:clamp(110px,11vw,160px);aspect-ratio:3/4;margin-bottom:-1.2rem;margin-inline-end:clamp(.5rem,2vw,2rem);
+  border-radius:var(--m-arch);background:url(/img/svc-8.webp) center/cover;border:5px solid var(--e1);outline:1px solid #DBA24F99;outline-offset:0}
+.pub .hopen{width:auto;align-self:start;margin-top:.7rem;padding:.55rem 1.1rem;border:1px solid var(--hair);border-radius:999px;background:#ffffff0a}
+/* the paper rises over the hero with a soft arched edge */
+.pub #services{position:relative;margin-top:-3rem;border-radius:50% 50% 0 0/3rem 3rem 0 0}
+
+/* ---- scroll-linked motion (progressive; content is never fully hidden) ---- */
+@keyframes mReveal{from{opacity:.25;transform:translateY(26px)}}
+@keyframes mDrift{to{transform:translateY(-26px)}}
+@media(prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){
+  .pub #services .sh,.pub .ab>*,.pub #contact .sh,.pub .cc,.pub #soc{animation:mReveal linear both;animation-timeline:view();animation-range:entry 0% entry 38%}
+  .pub .hero::after{animation:mDrift linear both;animation-timeline:scroll(root);animation-range:0 70vh}
+}}
+
+@media(max-width:900px){
+  .pub .hero::before{content:none}
+  .pub .hero{padding-bottom:calc(2.4rem + 1.6rem);background:radial-gradient(90% 40% at 50% 22%,#C0622F2e,transparent 72%),var(--e1)}
+  .pub #services{margin-top:-1.6rem;border-radius:50% 50% 0 0/1.6rem 1.6rem 0 0}
+  .pub #services .pills{padding-block:.5rem}
+  .pub #services .sbar input{min-height:46px}
+}
+
+.pub .nav .btn.sm{padding-inline:1.25em}
+@media(max-width:900px){.pub .nav .ac .btn{padding-inline:.9em;font-size:.82rem}.pub .nav .brand .wm{width:124px}}
+
+/* ==========================================================================
+   Transparent header over the hero (home view only).
+   At the very top it floats over the photo on a soft dark scrim; after ~24px of
+   scroll (class .stuck, set in home.js) the solid bar fades in. While the mobile
+   menu is open it is solid too. The booking view keeps the normal solid, in-flow header.
+   ========================================================================== */
+body.pub:has(#hv:not([hidden])) header.nav{background:transparent;box-shadow:none;margin-bottom:calc(var(--nav-h)*-1)}
+body.pub:has(#hv:not([hidden])) header.nav::before,
+body.pub:has(#hv:not([hidden])) header.nav::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;transition:opacity .4s var(--m-out)}
+body.pub:has(#hv:not([hidden])) header.nav::before{background:var(--nav-bg);box-shadow:0 1px 0 #DBA24F33,0 18px 30px -22px #000;opacity:0}
+body.pub:has(#hv:not([hidden])) header.nav::after{background:linear-gradient(#120807d9,#12080700);bottom:-22px}
+body.pub:has(#hv:not([hidden])) header.nav:is(.stuck,.open)::before{opacity:1}
+body.pub:has(#hv:not([hidden])) header.nav:is(.stuck,.open)::after{opacity:0}
+.pub .hero{padding-top:calc(var(--nav-h) + clamp(1.4rem,4vh,3rem))}
+
+/* ---- visual category rail (arch tiles) ---- */
+.pub #services .rail{display:flex;gap:clamp(.8rem,1.8vw,1.4rem);overflow-x:auto;scrollbar-width:none;padding:.5rem .6rem 1.7rem;margin:0 -.6rem .2rem}
+.pub #services .rail::-webkit-scrollbar{display:none}
+.pub #services .rt{flex:0 0 clamp(96px,12vw,150px);display:grid;gap:.7rem;justify-items:center;align-content:start;background:none;border:0;padding:0;cursor:pointer;color:var(--m-ink);text-align:center}
+.pub #services .rp{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/4;border-radius:var(--m-arch);overflow:hidden;background:linear-gradient(165deg,var(--burg),var(--e1));color:var(--gold2);
+  outline:1px solid transparent;outline-offset:6px;transition:outline-color .4s var(--m-out),transform .5s var(--m-out)}
+.pub #services .rp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .9s var(--m-out),filter .4s}
+.pub #services .rt:not([aria-pressed=true]) .rp img{filter:saturate(.8) brightness(.96)}
+.pub #services .rn{font-size:.92rem;font-weight:600;line-height:1.45;color:var(--m-mut);transition:color .3s;text-wrap:balance}
+@media(hover:hover){.pub #services .rt:hover .rp{transform:translateY(-4px)}.pub #services .rt:hover .rp img{transform:scale(1.07)}.pub #services .rt:hover .rn{color:var(--burg)}}
+.pub #services .rt[aria-pressed=true] .rp{outline-color:var(--terra)}
+.pub #services .rt[aria-pressed=true] .rn{color:var(--burg);font-weight:700}
+.pub #services .rt:focus-visible{outline:2px solid var(--rose);outline-offset:4px;border-radius:12px}
+@media(max-width:900px){
+  .pub #services .rail{order:0;margin-inline:calc(var(--band-x)*-1);padding-inline:var(--band-x);padding-bottom:1.3rem;gap:.8rem}
+  .pub #services .rt{flex-basis:88px;gap:.5rem}.pub #services .rp{aspect-ratio:3/3.7}.pub #services .rn{font-size:.82rem}
+}

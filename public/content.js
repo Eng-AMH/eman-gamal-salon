@@ -268,6 +268,8 @@ seats:عدد الكراسي|Seats
 station:المكان|Station
 addStation:إضافة مكان|Add station
 searchPh:ابحثي عن خدمة|Search for a service
+menuBtn:القائمة|Menu
+searchBtn:بحث|Search
 taken:هذا الموعد اتحجز، اختاري وقت تاني|That slot was just taken, please choose another time
 busy:محاولات كتير، جرّبي بعد شوية|Too many attempts, please try again later
 privacy:سياسة الخصوصية|Privacy policy
@@ -449,11 +451,5 @@ attOne:حجز واحد بيستنى التأكيد|1 booking waiting for confirm
 attGo:راجعي الحجوزات|Review bookings
 attNone:مفيش حاجة بتستنى. كله تمام.|Nothing is waiting. All clear.
 revRange:الإيرادات|Revenue
-autoDay:اخترنالك أقرب موعد متاح. تقدري تغيّري اليوم من تحت.|We picked the earliest available time for you. You can change the day below.
-dayFull:ممتلئ|Full
-waAlt:محتارة؟ كلمينا على واتساب|Not sure? Chat with us on WhatsApp
-payNote:مفيش دفع أونلاين. بتدفعي في الصالون بعد الجلسة.|No online payment. You pay at the salon after your session.
-discover:اكتشفي عالمك|Discover your world
-discoverSub:اختاري القسم اللي يناسبك وهنوصّلك لأسعاره وأقرب مواعيده.|Pick a category to see its prices and the earliest times.
 maxSv:أقصى عدد 4 خدمات في الحجز الواحد|Up to 4 services per booking`
 };
