@@ -34,15 +34,34 @@ const sess=(s,x)=>`<li class=ss>${pic(safeImg(x.img)||src(s),1)}<div><h4>${nm(x)
 /* coverflow of the main services, driven by page scroll */
 const cover=list=>`<div class=cv style="--n:${list.length}"><div class=cvs><ul>${O(list,s=>{const st=stOf(s);return `<li data-id=${s.id}>${pic(src(s))}<div class=cvt><h3>${nm(s)}</h3><p>${st.length?`${t('startsFrom')} ${money(Math.min(...st.map(x=>x.price)))}`:money(s.price)}</p>${st.length?`<button type=button class="btn sm" data-ses=${s.id}>${t('chooseStage')}</button>`:bookBtn(s)}</div></li>`})}</ul><div class=cvn><button type=button data-cv=-1 aria-label="${L=='ar'?'السابق':'Previous'}">${I('arrow-right','fl')}</button><span dir=ltr></span><button type=button data-cv=1 aria-label="${L=='ar'?'التالي':'Next'}">${I('arrow-left','fl')}</button></div></div></div>`;
 const groups=(list,all)=>O(list.filter(s=>stOf(s).length||all),s=>`<div class=sgp id=sv${s.id}><h3>${nm(s)}</h3><ul>${O(stOf(s).length?stOf(s):[s],x=>sess(s,x))}</ul></div>`);
-let cvi=0,swiped=false;
-const cvPaint=()=>{const cv=document.querySelector('.cv');if(!cv||!cv.offsetWidth)return;const st=cv.firstElementChild,it=[...st.querySelectorAll('li')],n=it.length,top=parseFloat(getComputedStyle(st).top)||0,total=cv.offsetHeight-st.offsetHeight,p=total>0?Math.max(0,Math.min(1,(top-cv.getBoundingClientRect().top)/total)):0;
-const raw=p*(n-1),k=Math.floor(raw),fr=raw-k,pos=k+fr*fr*(3-2*fr),dir=document.documentElement.dir=='rtl'?-1:1,still=matchMedia('(prefers-reduced-motion: reduce)').matches,w=it[0].offsetWidth;cvi=Math.round(pos);
-it.forEach((li,i)=>{const d=i-pos,a=Math.abs(d),c=Math.max(-1,Math.min(1,d)),x=(c*.66+(d-c)*.24)*w*dir;li.style.transform=still?`translateX(${d*w*1.05*dir}px)`:`translateX(${x}px) translateZ(${-Math.min(a,1)*180-Math.max(0,a-1)*60}px) rotateY(${-c*48*dir}deg)`;li.style.zIndex=100-Math.round(a*10);li.style.filter=`brightness(${1-Math.min(a,2)*.28})`;li.style.opacity=a>3?0:1;li.classList.toggle('on',i==cvi);li.inert=a>2.5});
-st.querySelector('.cvn span').textContent=(cvi+1)+' / '+n};
-const cvGo=i=>{const cv=document.querySelector('.cv');if(!cv)return;const st=cv.firstElementChild,n=st.querySelectorAll('li').length;if(n<2)return;i=Math.max(0,Math.min(n-1,i));scrollTo({top:scrollY+cv.getBoundingClientRect().top-(parseFloat(getComputedStyle(st).top)||0)+(cv.offsetHeight-st.offsetHeight)*i/(n-1),behavior:'smooth'})};
-(()=>{const g=document.getElementById('g');let raf=0,x0=null;const q_=()=>{raf=raf||requestAnimationFrame(()=>{raf=0;cvPaint()})};addEventListener('scroll',q_,{passive:true});addEventListener('resize',q_);new ResizeObserver(q_).observe(g);new MutationObserver(q_).observe(g,{childList:true});
-g.addEventListener('pointerdown',e=>{swiped=false;x0=e.target.closest('.cvs')?e.clientX:null});
-g.addEventListener('pointerup',e=>{if(x0===null)return;const dx=e.clientX-x0;x0=null;if(Math.abs(dx)<40)return;swiped=true;cvGo(cvi+(dx*(document.documentElement.dir=='rtl'?-1:1)<0?1:-1))});
+let cvi=0,swiped=false,cvRaf=0,cvPos=0,cvV=0,cvDrag=0,cvPrev=0,cvEl=null,cvLock=null,cvLockAt=0;
+const cvKick=()=>{cvRaf=cvRaf||requestAnimationFrame(cvPaint)};
+/* الكروت ماشية على قوس بفيزياء زنبرك: ليها وزن، بتميل مع السرعة وتهدى */
+const cvPaint=now=>{cvRaf=0;const cv=document.querySelector('.cv');if(!cv||!cv.offsetWidth){cvPrev=0;return}
+const st=cv.firstElementChild,it=[...st.querySelectorAll('li')],n=it.length,r=cv.getBoundingClientRect(),top=parseFloat(getComputedStyle(st).top)||0,total=cv.offsetHeight-st.offsetHeight,p=total>0?Math.max(0,Math.min(1,(top-r.top)/total)):0;
+const raw=p*(n-1),k=Math.floor(raw),fr=raw-k,target=k+fr*fr*(3-2*fr),dir=document.documentElement.dir=='rtl'?-1:1,still=matchMedia('(prefers-reduced-motion: reduce)').matches,w=it[0].offsetWidth;
+if(cvLock!==null&&(Math.abs(target-cvLock)<.06||now-cvLockAt>1200))cvLock=null;
+const goal=(cvLock===null?target:cvLock)+cvDrag;
+if(cv!==cvEl){cvEl=cv;cvPos=still?goal:goal+2.2;cvV=0}
+if(!cv._t&&r.top<innerHeight*.6)cv._t=now;
+if(still){cvPos=goal;cvV=0}else if(cv._t){const dt=cvPrev?Math.min(.04,(now-cvPrev)/1000):.016,K=now-cv._t<1400?34:110;cvV+=((goal-cvPos)*K-cvV*1.8*Math.sqrt(K))*dt;cvPos+=cvV*dt}
+const on=Math.max(0,Math.min(n-1,Math.round(cvPos)));cvi=cvLock===null?Math.round(target):cvLock;
+const step=.15,R=w*.94/step,sway=Math.max(-5,Math.min(5,cvV*1.6))*dir;
+it.forEach((li,i)=>{const d=i-cvPos,a=Math.abs(d),c=Math.max(-1,Math.min(1,d)),t=d*step*dir;
+li.style.transform=still?`translateX(${d*w*1.05*dir}px)`:`translate3d(${R*Math.sin(t)}px,${R*(1-Math.cos(t))*1.6}px,0) rotate(${t}rad) scale(${1-Math.min(a,1)*.1}) translateY(-50%) rotate(${sway}deg) translateY(50%)`;
+li.style.zIndex=100-Math.round(a*10);li.style.filter=`brightness(${1-Math.min(a,2)*.28})`;li.style.opacity=a>2.6?0:1;li.classList.toggle('on',i==on&&!!(cv._t||still));li.inert=a>2.5;
+if(!still&&li.firstElementChild)li.firstElementChild.style.transform=`translateX(${-c*dir*6}%) scale(${1+Math.min(a,1)*.14})`});
+const num=st.querySelector('.cvn span'),txt=(on+1)+' / '+n;if(num.textContent!==txt)num.textContent=txt;
+if(cv._t&&(Math.abs(goal-cvPos)>.001||Math.abs(cvV)>.005||cvLock!==null)){cvPrev=now;cvKick()}else cvPrev=0};
+const cvGo=i=>{const cv=document.querySelector('.cv');if(!cv)return;const st=cv.firstElementChild,n=st.querySelectorAll('li').length;if(n<2)return;i=Math.max(0,Math.min(n-1,i));cvLock=i;cvLockAt=performance.now();cvKick();scrollTo({top:scrollY+cv.getBoundingClientRect().top-(parseFloat(getComputedStyle(st).top)||0)+(cv.offsetHeight-st.offsetHeight)*i/(n-1),behavior:'smooth'})};
+(()=>{const g=document.getElementById('g');let x0=null;addEventListener('scroll',cvKick,{passive:true});addEventListener('resize',cvKick);new ResizeObserver(cvKick).observe(g);new MutationObserver(cvKick).observe(g,{childList:true});
+const release=()=>{x0=null;cvDrag=0;cvKick()};
+['wheel','touchstart'].forEach(v=>addEventListener(v,()=>{cvLock=null},{passive:true}));
+g.addEventListener('pointerdown',e=>{swiped=false;cvLock=null;x0=e.target.closest('.cvs')?e.clientX:null});
+g.addEventListener('pointermove',e=>{if(x0===null)return;const dx=e.clientX-x0,li=g.querySelector('.cvs li'),dir=document.documentElement.dir=='rtl'?-1:1;if(li&&Math.abs(dx)>6){cvDrag=Math.max(-1,Math.min(1,-dx*dir/(li.offsetWidth*1.1)));cvKick()}});
+g.addEventListener('pointerup',e=>{if(x0===null)return;const dx=e.clientX-x0;release();if(Math.abs(dx)<40)return;swiped=true;cvGo(cvi+(dx*(document.documentElement.dir=='rtl'?-1:1)<0?1:-1))});
+g.addEventListener('pointercancel',release);
+g.addEventListener('pointerleave',()=>{if(x0!==null)release()});
 g.addEventListener('dragstart',e=>e.preventDefault());
 g.addEventListener('click',e=>{if(!e.target.closest('.cv'))return;const nav=e.target.closest('[data-cv]'),li=e.target.closest('li'),ses=e.target.closest('[data-ses]');if(nav){cvGo(cvi+ +nav.dataset.cv);return}if(swiped||(li&&!li.classList.contains('on'))){e.preventDefault();e.stopPropagation();if(!swiped)cvGo([...li.parentNode.children].indexOf(li));swiped=false;return}const id=ses?ses.dataset.ses:li&&li.dataset.id,to=id&&document.getElementById('sv'+id);if(to&&!e.target.closest('[data-click]'))to.scrollIntoView({behavior:'smooth'})},true)})();
 const closeNav=()=>{const n=document.querySelector('header.nav'),m=n&&n.querySelector('.mb');n&&n.classList.remove('open');m&&m.setAttribute('aria-expanded','false')};

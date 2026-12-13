@@ -393,6 +393,13 @@ body.pub:has(#hv:not([hidden])) header.nav:is(.stuck,.open)::after{opacity:0}
 }
 
 /* services coverflow (scroll driven) */
+.cvt>*{clip-path:inset(0 0 100% 0);transform:translateY(100%);transition:clip-path .7s cubic-bezier(.77,0,.18,1),transform .7s cubic-bezier(.77,0,.18,1)}
+.cvs li.on .cvt>*{clip-path:inset(-15% 0);transform:none}
+.cvs li.on .cvt h3{transition-delay:.08s}.cvs li.on .cvt p{transition-delay:.16s}
+.cvt>button{transform:none;clip-path:inset(0 0 0 100%)}
+.cvs li.on .cvt>button{clip-path:inset(0);transition-delay:.3s}
+.cvn button{transition:scale .25s var(--m-out)}.cvn button:active{scale:.88}
+@media(prefers-reduced-motion:reduce){.cvt>*{transition:none}}
 .pub #services .sh h2::before,.pub .hero .tx::before{content:none}
 .pub #services .svbar{position:static;border:0}
 .pub #services .sbar{margin-inline-start:auto}
@@ -424,21 +431,13 @@ body.pub:has(#hv:not([hidden])) header.nav:is(.stuck,.open)::after{opacity:0}
    arch, same hairline as the real section, so the hand-off is invisible.
    Without JS (or with reduced motion / deep links) #intro never shows.
    ========================================================================== */
-#intro{display:none;position:fixed;inset:0;z-index:300;--arch:3rem;--o:cubic-bezier(.16,1,.3,1);touch-action:none;cursor:default;
-  transition:opacity .5s ease}
-html.intro #intro,html.intro-land #intro{display:block}
-html.intro-land #intro{opacity:0;pointer-events:none}
-.isheet{position:absolute;inset:calc(var(--arch)*-1) 0 0;background:var(--card-bg);border-top:1px solid var(--gold);
-  border-radius:50% 50% 0 0/var(--arch) var(--arch) 0 0;box-shadow:0 -28px 60px -24px #000a;will-change:transform}
-.imark{position:absolute;inset:0;display:grid;place-content:center;pointer-events:none;transition:opacity .38s ease,transform .38s ease}
-.imark img{display:block;width:min(46vw,196px);height:auto;opacity:0;transform:scale(1.04);
-  clip-path:inset(0 0 100% 0);animation:iLogo 1.25s var(--o) .15s forwards}
-@keyframes iLogo{60%{opacity:1}to{opacity:1;transform:none;clip-path:inset(0)}}
-#intro.out .imark{opacity:0;transform:translateY(-12px)}
-/* failsafe: even if the script dies, the sheet is gone after 8s */
-html.intro #intro{animation:iGone 0s 8s forwards}
+#intro{display:none;position:fixed;inset:0;z-index:300;touch-action:none;background:var(--card-bg)}
+html.intro #intro{display:block;animation:iGone 0s 8s forwards}
+#intro canvas{position:absolute;inset:0;width:100%;height:100%}
+.imark{position:absolute;inset:0;display:grid;place-content:center;pointer-events:none}
+.imark img{display:block;width:min(38vw,21svh,176px);height:auto;margin-top:5svh;opacity:0;animation:iLogo 1.2s cubic-bezier(.16,1,.3,1) .55s forwards}
+@keyframes iLogo{from{opacity:0;clip-path:inset(100% 0 0)}to{opacity:1;clip-path:inset(0)}}
 @keyframes iGone{to{visibility:hidden;pointer-events:none}}
-@media(max-width:900px){#intro{--arch:1.6rem}}
 
 /* hero waits behind the sheet, then settles as the sheet passes */
 html.intro:not(.intro-go) .pub .hero .tx>*{animation-play-state:paused}

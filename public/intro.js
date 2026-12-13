@@ -1,60 +1,70 @@
-/* intro.js — شاشة الافتتاح: ورقة كريمي عليها اللوجو، ثم تنزل من فوق بقوسها الذهبي وتستقر مكان قسم الخدمات.
-   بيتحمّل في <head> (قبل أول رسمة) عشان الهيرو ميظهرش لحظة قبل الانترو.
-   الإعدادات: */
+/* intro.js — «باب القوس»: قوس دهبي منقوش بيترسم حوالين اللوجو، يتحول لشباك على الصالون،
+   وبعدين يكبر لحد ما نعدي منه للصفحة. ضغطة = تسريع. */
 (()=>{
-const ONCE_PER_SESSION=false;   // true = الانترو يشتغل مرة واحدة لكل جلسة متصفح بس
-const MIN_SHOW=1500;            // أقل مدة يفضل فيها اللوجو ظاهر (ms)
-const MAX_WAIT=4200;            // أقصى انتظار لتحميل الصورة والخطوط قبل ما الورقة تنزل
-const DROP=1500;                // مدة نزول الورقة (ms)
-
+const MIN_SHOW=1700,MAX_WAIT=4200;
 const H=document.documentElement,q=new URLSearchParams(location.search);
 const nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||{};
-const sameSite=document.referrer&&(()=>{try{return new URL(document.referrer).origin===location.origin}catch(e){return false}})();
-let skip=q.has('nointro')||location.hash.length>1||nav.type==='back_forward'||(nav.type==='navigate'&&sameSite)
+let same=false;try{same=new URL(document.referrer).origin===location.origin}catch(e){}
+const skip=q.has('nointro')||location.hash.length>1||nav.type==='back_forward'||(nav.type==='navigate'&&same)
   ||matchMedia('(prefers-reduced-motion:reduce)').matches||!/^\/(index\.html)?$/.test(location.pathname);
-try{if(ONCE_PER_SESSION&&!q.has('intro')){if(sessionStorage.getItem('egIntro'))skip=true;else sessionStorage.setItem('egIntro','1')}}catch(e){}
-if(q.has('intro'))skip=false;
-if(skip)return;
-
+if(skip&&!q.has('intro'))return;
 H.classList.add('intro');
-try{history.scrollRestoration='manual'}catch(e){}
-
-// قفل السكرول أثناء الانترو من غير overflow:hidden (عشان السكرول بار مايتحركش ويهز الصفحة)
 const KEYS=[' ','PageDown','PageUp','ArrowDown','ArrowUp','End','Home'];
 const lock=e=>{if(e.type==='keydown'&&!KEYS.includes(e.key))return;e.preventDefault()};
 const EV=['wheel','touchmove','keydown'];EV.forEach(n=>addEventListener(n,lock,{passive:false}));
-const unlock=()=>EV.forEach(n=>removeEventListener(n,lock));
-const done=()=>{unlock();H.classList.remove('intro','intro-land');const el=document.getElementById('intro');if(el)el.remove();try{history.scrollRestoration='auto'}catch(e){}};
+let over=false;
+const done=()=>{over=true;EV.forEach(n=>removeEventListener(n,lock));H.classList.remove('intro');const el=document.getElementById('intro');if(el)el.remove()};
+const clamp=v=>Math.max(0,Math.min(1,v));
+const io=v=>v<.5?8*v**4:1-(-2*v+2)**4/2;
+const mix=(a,b,t)=>a+(b-a)*t;
 
 addEventListener('DOMContentLoaded',()=>{
-  const root=document.getElementById('intro');if(!root){done();return}
-  const sheet=root.querySelector('.isheet'),t0=performance.now();
-  scrollTo(0,0);
-  setTimeout(done,MAX_WAIT+DROP+2500);              // شبكة أمان: مهما حصل الانترو يتشال
-
+  const root=document.getElementById('intro'),cv=root&&root.querySelector('canvas'),c=cv&&cv.getContext('2d');
+  if(!c){done();return}
+  const mark=root.querySelector('.imark');
+  scrollTo(0,0);setTimeout(done,MAX_WAIT+4000);
+  let ready=false,rate=1,clock=0,exit=null,last=0;
   const hero=new Promise(ok=>{const i=new Image();i.onload=i.onerror=ok;i.src='/img/hero-front.webp'});
-  const fonts=document.fonts?document.fonts.ready:Promise.resolve();
-  const ready=Promise.race([Promise.all([hero,fonts]),new Promise(ok=>setTimeout(ok,MAX_WAIT))]);
-  const minimum=new Promise(ok=>setTimeout(ok,MIN_SHOW));
+  Promise.race([Promise.all([hero,document.fonts&&document.fonts.ready]),new Promise(ok=>setTimeout(ok,MAX_WAIT))]).then(()=>ready=true);
+  root.addEventListener('click',()=>rate=2.4);
 
-  Promise.all([ready,minimum]).then(()=>{
-    scrollTo(0,0);
-    const sv=document.getElementById('services');
-    if(!sv||!sheet.animate){done();return}
-    // مكان الاستقرار = أعلى قسم الخدمات بالظبط (القوس مطابق في الشكل واللون)
-    const dist=sv.getBoundingClientRect().top-sheet.getBoundingClientRect().top;
-    root.classList.add('out');                      // اللوجو يخفّ
-    setTimeout(()=>{
-      const a=sheet.animate([{transform:'translateY(0)'},{transform:`translateY(${dist}px)`}],
-        {duration:DROP,easing:'cubic-bezier(.72,0,.2,1)',fill:'forwards'});
-      setTimeout(()=>H.classList.add('intro-go'),DROP*.5);   // الهيرو يبدأ يطلع لما الورقة تعدّي النص
-      a.onfinish=()=>{
-        H.classList.add('intro-land');               // نفس لون الخدمات تحتها: الورقة تختفي والمحتوى يظهر
-        H.classList.remove('intro');unlock();        // فك قفل السكرول
-        setTimeout(done,520);
-      };
-      a.oncancel=done;
-    },380);
-  });
+  const frame=now=>{
+    if(over)return;
+    const dt=last?Math.min(50,now-last):16;last=now;clock+=dt*rate;
+    const W=innerWidth,Hh=innerHeight,dpr=Math.min(2,devicePixelRatio||1);
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(Hh*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)}
+    c.setTransform(dpr,0,0,dpr,0,0);
+    if(exit===null&&ready&&clock>MIN_SHOW)exit=clock;
+    const x=exit===null?0:clock-exit;
+    const open=io(clamp((x-250)/600)),grow=io(clamp((x-800)/1250));
+    const h0=Math.min(Hh*.66,W*1.1,460),r0=h0/2.8,top=(Hh-h0)/2;
+    const cx=W/2,r=mix(r0,W/2+40,grow),sy=mix(top+r0,-40,grow),by=mix(top+h0,Hh+40,grow);
+    const arch=o=>{c.beginPath();c.moveTo(cx-r-o,by+o);c.lineTo(cx-r-o,sy);c.arc(cx,sy,r+o,Math.PI,Math.PI*2);c.lineTo(cx+r+o,by+o)};
+
+    c.globalCompositeOperation='source-over';c.globalAlpha=1;
+    c.fillStyle='#FBF6F0';c.fillRect(0,0,W,Hh);
+    if(open>0){c.globalCompositeOperation='destination-out';c.globalAlpha=open;arch(0);c.closePath();c.fill();c.globalCompositeOperation='source-over';c.globalAlpha=1}
+    root.style.background='none';
+
+    // إطار مزدوج بيترسم من الناحيتين ويتقابل في قمة القوس
+    const p=io(clamp((clock-120)/1400));
+    c.strokeStyle='#DBA24F';c.fillStyle='#DBA24F';
+    [[0,1.6],[14,.8]].forEach(([o,lw])=>{
+      const L=2*(by+o-sy)+Math.PI*(r+o),l=p*L/2;
+      if(l<=0)return;arch(o);c.lineWidth=lw;c.setLineDash([l,Math.max(0,L-2*l),l,0]);c.stroke()});
+    c.setLineDash([]);
+    // نقش خرز بين الخطين
+    const side=by-sy,R=r+7,L=2*side+Math.PI*R,n=Math.round(L/15);
+    for(let i=1;i<n;i++){const d=i*L/n;if(Math.min(d,L-d)>p*L/2)continue;
+      let X,Y;if(d<side){X=cx-R;Y=by-d}else if(d<side+Math.PI*R){const a=Math.PI+(d-side)/R;X=cx+R*Math.cos(a);Y=sy+R*Math.sin(a)}else{X=cx+R;Y=sy+(d-side-Math.PI*R)}
+      const s=i%4?1.2:2.6;c.beginPath();c.moveTo(X,Y-s);c.lineTo(X+s,Y);c.lineTo(X,Y+s);c.lineTo(X-s,Y);c.fill()}
+
+    const out=io(clamp(x/420));
+    mark.style.opacity=1-out;mark.style.transform=`translateY(${-18*out}px)`;
+    if(x>1100)H.classList.add('intro-go');
+    if(x>2080){done();return}
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 });
 })();
