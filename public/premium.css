@@ -1,0 +1,63 @@
+/* premium.css — لغة واحدة: المراية المقوسة + نقش النجمة */
+body.pub{--star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' fill='none' stroke='%23DBA24F' stroke-opacity='.13'%3E%3Cpath d='M16 16h32v32H16zM32 9l23 23-23 23L9 32zM0 32h9M55 32h9M32 0v9M32 55v9'/%3E%3C/svg%3E")}
+.pub #services .sh h2::before,.pub .hero .tx::before{content:none}
+.pub #services .svbar{position:static;border:0}.pub #services .sbar{margin-inline-start:auto}
+body.pub #services,body.pub #reviews{background:#FBF6F0;color:var(--m-ink)}
+body.pub .band .sh{display:block;text-align:center}
+body.pub .band .sh h2{font-family:Khallab,serif;font-weight:400;font-size:clamp(2.8rem,9vw,5.5rem);line-height:1.4}
+body.pub .band .sh h2::after{content:"";display:block;width:8px;height:8px;margin:.3rem auto 1rem;rotate:45deg;background:#DBA24F;outline:1px solid #DBA24F;outline-offset:5px;position:static}
+
+/* الخدمات: كل خدمة باب قوس بيطلع ويكبر لحد ما يملا الشاشة */
+.cv{height:calc(100svh - var(--nav-h) + (var(--n) - 1)*90svh)}
+.cvs{position:sticky;top:var(--nav-h);height:calc(100svh - var(--nav-h));width:100vw;margin-inline:calc(50% - 50vw);overflow:clip;background:#2A0A08;touch-action:pan-y;user-select:none}
+.cvs ul{list-style:none;margin:0;padding:0;height:100%;position:relative}
+.cvs li{position:absolute;inset:0;overflow:hidden;background:#2A0A08;cursor:pointer;transform-origin:50% 30%}
+.cvs li>img,.cvs .cfx{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--star) #5E1410}
+.cvs li::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,#1d0605f5 90%)}
+.cvs .fr{position:absolute;bottom:-9px;z-index:2;border:1px solid #DBA24F;outline:1px solid #DBA24F66;outline-offset:5px;pointer-events:none}
+.cvt{position:absolute;inset:auto 0 0;z-index:3;padding:0 1.5rem 3.6rem;text-align:center}
+.cvt h3{margin:0;font-family:Khallab,serif;font-weight:400;font-size:clamp(2.6rem,11vw,5.5rem);line-height:1.35;color:#FBF6F0}
+.cvt p{margin:0 0 1rem;color:#DBA24F;font-size:1.15rem}
+.cvt>*{clip-path:inset(0 0 100%);transform:translateY(100%);transition:clip-path .7s cubic-bezier(.77,0,.18,1),transform .7s cubic-bezier(.77,0,.18,1)}
+.cvs li.on .cvt>*{clip-path:inset(-15% 0);transform:none}
+.cvs li.on p{transition-delay:.1s}.cvs li.on .cvt>button{transition-delay:.2s}
+.cvn{position:absolute;bottom:.6rem;inset-inline:0;z-index:4;display:flex;justify-content:center;gap:4px;padding:0 1rem}
+.cvn button{flex:0 1 34px;height:28px;border:0;cursor:pointer;background:linear-gradient(#FBF6F055,#FBF6F055) center/100% 2px no-repeat}
+.cvn button.on{background-image:linear-gradient(#DBA24F,#DBA24F)}
+@media(min-width:900px){.cvs li>img,.cvs .cfx{right:auto;width:54%}.cvs li::after{background:linear-gradient(90deg,transparent 36%,#2A0A08 54%)}
+.cvt{inset:0 0 0 54%;display:flex;flex-direction:column;justify-content:center;align-items:center}}
+
+/* الجلسات: سلم */
+.sgp{margin-top:5rem;scroll-margin-top:calc(var(--nav-h) + 1rem)}
+.sgp>h3{margin:0 0 1rem;font-family:Khallab,serif;font-weight:400;font-size:clamp(2.2rem,7vw,3.8rem);line-height:1.5;color:#5E1410}
+.sgp ul{list-style:none;margin:0;padding:0;padding-inline-start:28px;position:relative}
+.sgp ul::before{content:"";position:absolute;inset-block:0;inset-inline-start:6px;width:1px;background:#DBA24F;transform-origin:top}
+.ss{position:relative;display:flex;align-items:center;gap:1.1rem;padding:1.3rem 0;border-bottom:1px solid #5E141022}
+.ss::before{content:"";position:absolute;inset-inline-start:-26px;width:7px;height:7px;rotate:45deg;background:#FBF6F0;border:1px solid #DBA24F}
+.ss img,.ss .cfx{flex:none;width:clamp(84px,18vw,130px);aspect-ratio:3/4;object-fit:cover;border:1px solid #DBA24F;padding:4px;border-radius:999px 999px 4px 4px}
+.ss .cfx{background:var(--star) #5E1410}
+.ss div{flex:1;min-width:0}.ss h4{margin:0;font-size:1.15rem;line-height:1.7}.ss small{color:var(--m-mut)}
+.ss p{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.6rem 0 0}.ss .price{font-size:1.35rem;color:#5E1410}
+@media(min-width:900px){.sgp{display:grid;grid-template-columns:1fr 1.6fr;gap:3rem;align-items:start}.sgp>h3{position:sticky;top:calc(var(--nav-h) + 2rem)}}
+
+/* باقي الصفحة */
+body.pub #about{background:var(--star) #5E1410;color:#FBF6F0}
+body.pub #about :is(h2,h3,p,b,small){color:#FBF6F0}
+body.pub #about .im{border-radius:999px 999px 4px 4px;outline:1px solid #DBA24F;outline-offset:10px}
+body.pub #about .ft{display:block}
+body.pub #about .ft>div{display:flex;flex-direction:column;padding:1.1rem 0;border:0;border-top:1px solid #DBA24F55;border-radius:0;background:none;box-shadow:none}
+body.pub .rv{display:flex;gap:1.2rem;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:1rem}
+body.pub .rv .rc{flex:0 0 min(84%,400px);scroll-snap-align:center;text-align:center;background:none;box-shadow:none;border:1px solid #DBA24F;border-radius:999px 999px 4px 4px/110px 110px 4px 4px;padding:3.5rem 1.6rem 2rem;color:var(--m-ink)}
+body.pub .rv .rc>p{font-size:1.15rem;line-height:2}
+body.pub #contact{background:var(--star) #2A0A08;color:#FBF6F0}
+body.pub #contact :is(h2,.cc p,.cc p *,#soc h4){color:#FBF6F0}
+body.pub #contact .cc{background:none;box-shadow:none;border:0;border-top:1px solid #DBA24F66;border-radius:0;padding:2rem 0;text-align:center}
+body.pub #contact .cc h4{justify-content:center;gap:.8rem;font-family:Khallab,serif;font-weight:400;font-size:2.2rem;color:#DBA24F}
+body.pub #contact .btn.o{color:#FBF6F0;border-color:#DBA24F}
+body.pub .foot{background:#1a0504;color:#FBF6F0cc;border-top:1px solid #DBA24F}body.pub .foot a{color:#DBA24F}
+
+@keyframes rail{from{scale:1 0}}
+@keyframes arch{from{clip-path:inset(100% 0 0)}to{clip-path:inset(-20px)}}
+@supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){
+.sgp ul::before{animation:rail linear both;animation-timeline:view();animation-range:entry 10% cover 60%}
+.ss img,.ss .cfx,.ab .im{animation:arch linear both;animation-timeline:view();animation-range:entry 0% cover 32%}}}
