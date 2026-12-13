@@ -444,3 +444,8 @@ html.intro:not(.intro-go) .pub .hero .tx>*{animation-play-state:paused}
 html.intro .pub .hero::after{scale:1.1}
 html.intro-go .pub .hero::after{scale:1;transition:scale 2.4s var(--m-out)}
 @media(prefers-reduced-motion:reduce){#intro{display:none!important}}
+
+/* الأقسام تحت الكروت: عنوان ثابت والكروت بتترص تحته (arrange.js) */
+.sgp>h3{position:sticky;top:var(--nav-h);z-index:60;margin:0 0 1.2rem;padding:.8rem 0;background:var(--card-bg);border-bottom:1px solid var(--m-line);font-family:Khallab,serif;font-weight:400;font-size:clamp(1.7rem,5vw,2.8rem);line-height:1.6}
+.sgp ul,#cg{position:relative}.sgp li,#cg>*{position:relative}
+.pub #about .ft{display:none}

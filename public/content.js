@@ -237,8 +237,8 @@ method:الدفع|Method
 empty:لا يوجد عناصر في الطلب|The order is empty
 noData:لا توجد بيانات بعد|No data yet
 secServices:خدماتنا|Our Services
-aboutT:احجزي جلستك في اقرب فرع لإطلالة أجمل بكل ثقة|Complete beauty, one place
-aboutP:في صالون إيمان جمال نقدّم لكِ تجربة عناية متكاملة بأيدي متخصصات وبأجود الخامات، في أجواء راقية تشعرك بالراحة والاهتمام من أول لحظة.|At Eman Gamal we offer a complete care experience by trained specialists using premium products, in a refined space that makes you feel cared for from the first moment.
+aboutT:صالون إيمان جمال في دمياط الجديدة وكفر سعد|Eman Gamal salon in New Damietta and Kafr Saad
+aboutP:اختاري الجلسة والفرع والميعاد من الموقع. السعر ومدة الجلسة مكتوبين قدامك قبل ما تحجزي.|Pick your session, branch and time online. You see the price and length before you book.
 f1:متخصصات محترفات|Expert specialists
 f1d:خبرة وعناية بكل تفصيلة|Care in every detail
 f2:خامات أصلية|Premium products
