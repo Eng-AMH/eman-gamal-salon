@@ -178,4 +178,4 @@ SITE.sections.forEach(x=>{const el=document.getElementById(x.id),a=lk&&lk.queryS
 (()=>{const n=document.querySelector('header.nav');if(!n)return;let on=null;const f=()=>{const v=scrollY>24;if(v!==on){on=v;n.classList.toggle('stuck',v)}};f();addEventListener('scroll',f,{passive:true})})();
 
 /* intro: once per browser tab, removed as soon as the curtain has left the screen */
-(()=>{const e=document.getElementById('intro');if(!e)return;let seen=0;try{seen=sessionStorage.getItem('intro');sessionStorage.setItem('intro','1')}catch(x){}if(seen||location.hash){e.remove();return}setTimeout(()=>e.remove(),3200)})();
+(()=>{const e=document.getElementById('intro');if(!e)return;let seen=0;try{seen=sessionStorage.getItem('intro');sessionStorage.setItem('intro','1')}catch(x){}if(seen||location.hash){e.remove();return}e.onclick=()=>e.remove();setTimeout(()=>e.remove(),3800)})();
