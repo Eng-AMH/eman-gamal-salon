@@ -630,6 +630,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
             name_en: c.stage_en || c.stage_ar || c.name_en || c.name_ar,
             price: c.price,
             mins: c.mins,
+            img: c.img,
           })),
         };
       });
