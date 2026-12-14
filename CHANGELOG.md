@@ -1,3 +1,6 @@
+# v5.25 (fix: admin panels shrank to a small circle)
+- The v5.23 CSS for the separate-times booking used the class name `.pn`, which the admin already uses for its panels (tables, charts, lists). The admin panels became 1.7 rem orange circles with scrollbars. Renamed the booking one to `.spn` (`app.css`, `home.js`). Checked the other new class names (`.pc .pcs .pch .pcb .mdb`): no clash.
+
 # v5.24 (speed: server only, nothing removed, intro untouched)
 - **Cold start**: the ~100 migration statements ran one by one on every cold Worker start (about 100 D1 round trips). They now run only when the list changes (hash saved in `cfg.schema_v`); a cold start does 2 checks instead. Measured: 6 queries for a cold request instead of ~100.
 - **`GET /api/public`**: its 4 independent queries now run together.
