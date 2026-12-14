@@ -106,7 +106,7 @@ const SCHEMA = [
   ),
   "insert into services(cat,name_ar,name_en,price,mins) values('product','شامبو مغذي','Nourishing Shampoo',180,0),('product','كريم ترطيب','Moisturizer',250,0)",
 ];
-let ready, SK;
+let ready, SK, HOME = null;
 const boot = (env) =>
   ready ||
   (ready = (async () => {
@@ -116,7 +116,7 @@ const boot = (env) =>
           env.DB.prepare(s),
         ),
       );
-    for (const s of [
+    const MIG = [
       "alter table shifts add column last_seen int",
       "create table if not exists counters(k text primary key,n int)",
       "create table if not exists audit(id integer primary key autoincrement,at int,user_id int,action text,entity text,entity_id text,detail text)",
@@ -189,7 +189,14 @@ const boot = (env) =>
         ([k, a, e, i, st, so]) =>
           `insert or ignore into categories(key,name_ar,name_en,icon,station,sort) values('${k}','${a}','${e}','${i}',${st ? "'" + st + "'" : "null"},${so})`,
       ),
-    ])
+    ];
+    // the migrations below are idempotent but cost ~100 sequential D1 round trips: run them only when the list changed
+    let hh = 5381;
+    for (const ch of MIG.join(";") + "|v2") hh = ((hh * 33) ^ ch.charCodeAt(0)) >>> 0;
+    const SCH_H = String(hh),
+      sv0 = await env.DB.prepare("select v from cfg where k='schema_v'").first().catch(() => null);
+    if (!(sv0 && sv0.v == SCH_H)) {
+    for (const s of MIG)
       try {
         await env.DB.prepare(s).run();
       } catch (e) {
@@ -202,6 +209,8 @@ const boot = (env) =>
     await env.DB.prepare(
       "update bookings set end_min=start_min+coalesce((select nullif(mins,0) from services where id=bookings.service_id),30) where end_min is null and start_min is not null",
     ).run();
+    await env.DB.prepare("insert or replace into cfg(k,v) values('schema_v',?)").bind(SCH_H).run();
+    }
     SK = env.SECRET;
     if (!SK && env.ALLOW_DEV_SECRET !== "1") throw new Error("SECRET not set");
     if (!SK) {
@@ -404,6 +413,8 @@ export default {
     if (p == "/" && (r.method == "GET" || r.method == "HEAD")) {
       // Home page: make og:url / og:image / twitter:image absolute (crawlers need full URLs and
       // do not run JavaScript). The source HTML keeps relative paths, so it still works without this.
+      if (HOME && HOME.o == u.origin && HOME.a === env.ASSETS && Date.now() - HOME.t < 3e4 && r.method == "GET")
+        return new Response(HOME.html, { status: 200, headers: HOME.h });
       const rh = new Headers(r.headers);
       rh.delete("if-none-match");
       rh.delete("if-modified-since");
@@ -429,11 +440,13 @@ export default {
         h.set("cache-control", "no-cache");
       }
       const html2 = pd ? html.replace(/(<body[^>]*>)/, (m0) => m0 + '<script type="application/json" id="pd">' + pd + "</script>") : html;
+      if (pd && a.status == 200 && r.method == "GET") HOME = { o: u.origin, a: env.ASSETS, t: Date.now(), html: html2, h: [...h] };
       return new Response(r.method == "HEAD" ? null : html2, { status: a.status, headers: h });
     }
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(r);
     try {
       await boot(env);
+      if (r.method != "GET") HOME = null;
       return await api(r, env, u, p);
     } catch (e) {
       const c = +e.message;
@@ -640,12 +653,17 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     return J({ ar: pl.terms_ar || "", en: pl.terms_en || "" }, 200, { "cache-control": "public, max-age=60" });
   }
   if (k == "GET /api/public") {
-    const pls = await gp();
+    const [pls, brs, svr, cts] = await Promise.all([
+      gp(),
+      all("select * from branches"),
+      all("select * from services where active=1"),
+      all("select key,name_ar,name_en,icon,sort from categories where active=1 order by sort,key"),
+    ]);
     return J(
       {
-        branches: (await all("select * from branches")).map(({ walkin_staff, ...b }) => b),
-        services: decSv(await all("select * from services where active=1")),
-        categories: await all("select key,name_ar,name_en,icon,sort from categories where active=1 order by sort,key"),
+        branches: brs.map(({ walkin_staff, ...b }) => b),
+        services: decSv(svr),
+        categories: cts,
         settings: {
           wa: pls.wa,
           insta: pls.insta,

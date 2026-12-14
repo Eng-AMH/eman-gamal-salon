@@ -321,6 +321,14 @@ moveUp:تحريك لأعلى|Move up
 moveDown:تحريك لأسفل|Move down
 changeTime:تغيير ميعاد الحجز|Change booking time
 chainNote:الخدمات بتتنفذ ورا بعض بالترتيب ده في نفس اليوم|Services are done one after another, same day
+modeSame:كله في يوم واحد|All in one visit
+modeSplit:كل خدمة في ميعاد لوحدها|Each service on its own time
+modeHint:عايزة خدمة النهارده وخدمة تانية يوم تاني أو في وقت مختلف؟ اختاري «كل خدمة في ميعاد لوحدها».|Want one service today and another on a different day or time? Choose “Each service on its own time”.
+pickWhen:اختاري اليوم والوقت|Pick a day and time
+needAll:اختاري يوم ووقت لكل خدمة|Please pick a day and time for every service
+splitOverlap:خدمتين ميعادهم متداخل في نفس اليوم، غيّري ميعاد واحدة منهم|Two services overlap on the same day, please change one of them
+booked1:اتحجزت|Booked
+partOk:اتحجز جزء من طلبك، والباقي محتاج ميعاد تاني.|Part of your request is already booked; the rest needs another time.
 last4:آخر 4 أرقام من الهاتف|Last 4 digits of phone
 cancelBk:إلغاء الحجز|Cancel booking
 cancelDone:تم إلغاء الحجز|Booking cancelled

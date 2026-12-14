@@ -315,7 +315,7 @@ th{font-size:.78rem;font-weight:600;color:var(--mut);background:var(--sheet-2);w
 .sumside{position:sticky;top:calc(var(--nav-h) + 14px);background:var(--sheet);border:1px solid var(--line);border-radius:var(--r-l);padding:1.3rem 1.4rem}
 .sumside h3{font-size:1rem;margin-bottom:.8rem;display:flex;align-items:center;gap:.5rem}
 .sumside .ln{display:flex;justify-content:space-between;gap:.8rem;padding:.55rem 0;border-bottom:1px dashed var(--line);font-size:.92rem}
-.sumside .ln span:first-child{color:var(--mut);flex:none}.sumside .ln b,.sumside .ln span:last-child{text-align:end;font-weight:600}
+.sumside .ln span:first-child{color:var(--mut);flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.sumside .ln span:last-child{flex:none;white-space:nowrap}.sumside .ln.sv span:first-child{color:var(--ink)}.sumside .ln small{display:block;color:var(--mut);font-size:.8rem;font-weight:400;margin-top:.1rem}.sumside .ln b,.sumside .ln span:last-child{text-align:end;font-weight:600}
 .sumside .big2{display:flex;justify-content:space-between;align-items:baseline;margin-top:.9rem;font-weight:700}.sumside .big2 b{font-size:1.4rem;font-variant-numeric:lining-nums}
 .sumside .emp{color:var(--mut);font-size:.9rem}
 .sumside .contact{margin-top:1rem;padding-top:.9rem;border-top:1px solid var(--line);font-size:.84rem;color:var(--mut);line-height:1.6}
@@ -569,3 +569,18 @@ html,body{overflow-x:clip}
 .svi .mvb{margin-inline-start:auto}
 .sr1 .mvb{align-self:center}
 .rvact{display:grid;gap:.6rem;margin-top:1rem}.rvact .btn{width:100%;min-height:50px;justify-content:center}
+
+/* separate times per service */
+.mdb{display:flex;gap:.3rem;background:#E4DCD4;border-radius:var(--r-s);padding:3px;margin:0 0 1rem}
+.mdb button{flex:1;border:0;background:none;border-radius:6px;padding:.55rem .6rem;min-height:42px;cursor:pointer;font:inherit;font-weight:600;color:var(--mut);line-height:1.35}
+.mdb button[aria-pressed=true]{background:var(--sheet);color:var(--ink);box-shadow:0 1px 2px #2a151226}
+.pcs{list-style:none;margin:0 0 .6rem;padding:0;display:grid;gap:.6rem}
+.pc{border:1px solid var(--line);border-radius:var(--r-m);background:var(--sheet-2);overflow:hidden}
+.pc.on{border-color:var(--accent);background:var(--sheet)}
+.pc.dn{opacity:.7}
+.pch{display:flex;align-items:center;gap:.7rem;width:100%;padding:.75rem .9rem;border:0;background:none;font:inherit;color:inherit;text-align:start;cursor:pointer;min-height:56px}
+.pch:disabled{cursor:default}
+.pch .sn{flex:1;min-width:0}.pch .sn b{display:block}.pch .sn small{display:block;color:var(--mut);font-size:.84rem}
+.pn{display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:.85rem;flex:none}
+.pn .ic{display:block;width:1rem;height:1rem;margin:0}
+.pcb{padding:.4rem .9rem 1rem;border-top:1px dashed var(--line)}

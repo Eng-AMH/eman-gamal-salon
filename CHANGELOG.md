@@ -1,3 +1,16 @@
+# v5.24 (speed: server only, nothing removed, intro untouched)
+- **Cold start**: the ~100 migration statements ran one by one on every cold Worker start (about 100 D1 round trips). They now run only when the list changes (hash saved in `cfg.schema_v`); a cold start does 2 checks instead. Measured: 6 queries for a cold request instead of ~100.
+- **`GET /api/public`**: its 4 independent queries now run together.
+- **Home page `/`**: the finished HTML (with the menu inside) is kept in memory for 30 s per Worker instance, so most visits skip the database. Any write through the API clears it in that instance; other instances refresh within 30 s.
+- Files: `src/worker.js` only. No database change. `npm test` all pass.
+
+# v5.23 (separate day/time per service + booking summary overflow fix)
+- **Fixed: the booking summary card (right/left panel) let long service names and prices stick out of the card.** `.sumside .ln` now wraps the name and keeps the price on one line (`app.css`).
+- **New: "each service on its own time".** In step 2, when 2+ services are chosen, a switch appears: "All in one visit" (as before, back to back) or "Each service on its own time". In the second mode every service has its own card with its own day strip and times (one can be today, another tomorrow). The side summary, review step, success screen, WhatsApp text and the calendar file (.ics, one event per service) all show each service's own day and time.
+- Checks before sending: every service needs a day and time; two services on the same day cannot overlap.
+- Sending: one `POST /api/book` per service, each with its own `client_ref`, so a retry never double-books. If one service is refused (slot taken), the ones already booked stay booked and are locked, and the customer only re-picks the refused one. **No server/API/database change.**
+- Files: `home.js`, `content.js`, `app.css`, `sw.js` (cache shell-v5-30). New browser test `tests/ui/split.py`.
+
 # v5.22 (clear reason when a service has no staff or seat in a branch)
 - The booking page said "All times on this day are full" when a branch had no skilled staff or no seat for a service. `GET /api/slots?why=1` now returns `why: "nostaff"` with the service names, and the page shows them. Files: `src/worker.js`, `public/home.js`, `public/content.js`. No database change. `tests/slots_why.mjs` updated to match.
 
