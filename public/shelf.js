@@ -8,7 +8,7 @@ const reset=(s,p)=>{s.classList.remove('on');s.style.height=p.ul.style.height=''
 const layout=()=>{g.querySelectorAll('.sgp.shf').forEach(s=>{const p=parts(s);reset(s,p);if(p.li.length<2||still.matches)return;
   s.classList.add('on');const h=Math.max(...p.li.map(l=>l.offsetHeight)),ph=p.pin.offsetHeight;
   const w=p.li[0].offsetWidth,m=Math.max(0,(p.pin.clientWidth-w-48)/2/(w+18)),r=p.li.length-1-2*m;
-  if(p.h.offsetHeight+h+90>ph||r<.2){reset(s,p);return}   // الشاشة قصيرة أو الكروت كلها باينة: شبكة عادية
+  if(p.h.offsetHeight+h+64>ph||r<.2){reset(s,p);return}   // الشاشة قصيرة أو الكروت كلها باينة: شبكة عادية
   s._m=m;s._r=r;
   p.ul.style.height=h+'px';s.style.height=ph+r*ph*.6+'px'});kick()};
 const paint=()=>{raf=0;let moving=false;g.querySelectorAll('.sgp.on').forEach(s=>{const p=parts(s),n=p.li.length,top=parseFloat(getComputedStyle(p.pin).top)||0;
@@ -22,6 +22,6 @@ const paint=()=>{raf=0;let moving=false;g.querySelectorAll('.sgp.on').forEach(s=
 g.addEventListener('focusin',e=>{const l=e.target.closest('.sgp.on li');if(!l)return;const s=l.closest('.sgp'),p=parts(s),i=p.li.indexOf(l);
   scrollTo(0,scrollY+s.getBoundingClientRect().top-(parseFloat(getComputedStyle(p.pin).top)||0)+(s.offsetHeight-p.pin.offsetHeight)*clamp((i-s._m)/s._r))});
 addEventListener('scroll',kick,{passive:true});
-let W=innerWidth;addEventListener('resize',()=>{if(innerWidth!==W){W=innerWidth;layout()}});
+let W=innerWidth,H=innerHeight;addEventListener('resize',()=>{if(innerWidth!==W||Math.abs(innerHeight-H)>110){W=innerWidth;H=innerHeight;layout()}else kick()});
 new MutationObserver(layout).observe(g,{childList:true});document.fonts.ready.then(layout);
 })();
