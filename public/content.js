@@ -238,6 +238,9 @@ empty:لا يوجد عناصر في الطلب|The order is empty
 noData:لا توجد بيانات بعد|No data yet
 secServices:خدماتنا|Our Services
 finT:احجزي ميعادك أونلاين|Book your session online
+finK:حجز أونلاين|Online booking
+fLinks:روابط سريعة|Quick links
+fTop:للأعلى|Back to top
 aboutT:صالون إيمان جمال في دمياط الجديدة وكفر سعد|Eman Gamal salon in New Damietta and Kafr Saad
 aboutP:اختاري الجلسة والفرع والميعاد من الموقع. السعر ومدة الجلسة مكتوبين قدامك قبل ما تحجزي.|Pick your session, branch and time online. You see the price and length before you book.
 f1:متخصصات محترفات|Expert specialists
