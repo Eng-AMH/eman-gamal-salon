@@ -106,7 +106,7 @@ duration:المدة|Duration
 priceL:السعر|Price
 oneSession:جلسة واحدة|One session
 nDash:لوحة التحكم|Dashboard
-nServices:إدارة الخدمات|Services
+nServices:الأصناف والآيتمز|Sections & items
 nSessions:إدارة الجلسات|Sessions
 nReports:التقارير|Reports
 show:عرض|Show
@@ -470,5 +470,31 @@ attOne:حجز واحد بيستنى التأكيد|1 booking waiting for confirm
 attGo:راجعي الحجوزات|Review bookings
 attNone:مفيش حاجة بتستنى. كله تمام.|Nothing is waiting. All clear.
 revRange:الإيرادات|Revenue
-maxSv:أقصى عدد 4 خدمات في الحجز الواحد|Up to 4 services per booking`
+maxSv:أقصى عدد 4 خدمات في الحجز الواحد|Up to 4 services per booking
+secsT:الأصناف والآيتمز|Sections & items
+secNew:صنف جديد|New section
+itemNew:آيتم جديد|New item
+itemEdit:تفاصيل الآيتم|Item details
+secEdit:تعديل الصنف|Edit section
+secBack:كل الأصناف|All sections
+itemsN:آيتم|items
+secEmpty:الصنف ده لسه مفيهوش آيتمز. دوسي «آيتم جديد» وضيفي أول واحد.|No items yet. Press "New item" to add the first.
+secHint:الصنف هو العنوان (زي «الباديكير والمانيكير»)، وجواه الآيتمز اللي العميلة بتحجزها. دوسي على أي آيتم تشوفي تفاصيله وتحطي عليه صورة وخصم.|A section is a heading; its items are what clients book. Open an item to set its image and discount.
+itName:اسم الآيتم|Item name
+itMins:المدة بالدقايق (فاضية = نفس مدة الصنف)|Minutes (empty = same as section)
+discT:خصم لفترة محدودة|Limited-time discount
+discPct:نسبة الخصم %|Discount %
+discEnd:ينتهي في|Ends at
+discNoEnd:من غير تاريخ انتهاء بيفضل شغال لحد ما تشيليه.|With no end date it stays on until you remove it.
+disc1:24 ساعة|24 hours
+disc3:3 أيام|3 days
+disc7:أسبوع|1 week
+discClr:إلغاء الخصم|Remove discount
+discNow:السعر بعد الخصم|Price after discount
+discWas:بدل|instead of
+itInh:الصورة من الصنف|Image from the section
+dayU:يوم|d
+tkOff:انتهى|Ended
+secNote:الآيتمز اللي جوه الصنف بتتعدل من هنا. صفحة الصنف بتغيّر الاسم والقسم والصورة بس.|Items inside are edited here.
+`
 };

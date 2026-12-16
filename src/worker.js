@@ -182,6 +182,8 @@ const boot = (env) =>
       // v5.15: editable categories + services with stages (a stage = a child service row)
       "create table if not exists categories(key text primary key,name_ar text,name_en text,icon text,station text,sort int default 0,active int default 1)",
       "alter table services add column parent_id int",
+      "alter table services add column disc_pct int",
+      "alter table services add column disc_until int",
       "alter table services add column stage_ar text",
       "alter table services add column stage_en text",
       "create index if not exists ix_sv_parent on services(parent_id)",
@@ -282,6 +284,11 @@ const cleanName = (s) =>
     .replace(/[\u0000-\u001f\u007f<>]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+// v5.35: percentage discount with an end time. The price is always computed on the server, at the moment of the request.
+const discOn = (x, now = Date.now()) => +x.disc_pct > 0 && +x.disc_pct <= 90 && (!x.disc_until || +x.disc_until > now);
+const effP = (x, now = Date.now()) => (discOn(x, now) ? Math.round(+x.price * (100 - +x.disc_pct)) / 100 : +x.price);
+const withDisc = (x, now = Date.now()) =>
+  discOn(x, now) ? { ...x, was: x.price, price: effP(x, now) } : { ...x, disc_pct: null, disc_until: null };
 const MAXDAYS = 60,
   LEAD = 60,
   B32 = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
@@ -598,7 +605,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       Date.now(),
       sv.name_ar,
       sv.name_en,
-      sv.price,
+      effP(sv),
       cr,
       st,
       note,
@@ -621,6 +628,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
   // A stage is a child service row (parent_id). A service with active stages is a "group": it is only a menu header and cannot be booked or sold itself.
   const SV_OK = "active=1 and cat!='product' and (parent_id is null or parent_id in (select id from services where active=1))";
   const decSv = (rows, admin) => {
+    if (!admin) rows = rows.map((x) => withDisc(x));
     const live = new Set(rows.filter((x) => !x.parent_id && x.active == 1).map((x) => x.id)),
       kids = new Map();
     for (const x of rows)
@@ -644,6 +652,9 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
             price: c.price,
             mins: c.mins,
             img: c.img,
+            was: c.was,
+            disc_pct: c.disc_pct,
+            disc_until: c.disc_until,
           })),
         };
       });
@@ -663,6 +674,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       {
         branches: brs.map(({ walkin_staff, ...b }) => b),
         services: decSv(svr),
+        now: Date.now(),
         categories: cts,
         settings: {
           wa: pls.wa,
@@ -1240,7 +1252,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     }
     const ids = [...qm.keys()],
       rows = await all(
-        `select id,price,name_ar,name_en,station,cat from services where ${SV_OK.replace("cat!='product' and ", "")} and id in (${ids.map(() => "?").join()})`,
+        `select id,price,disc_pct,disc_until,name_ar,name_en,station,cat from services where ${SV_OK.replace("cat!='product' and ", "")} and id in (${ids.map(() => "?").join()})`,
         ...ids,
       );
     if (rows.length != ids.length) throw new Error("400");
@@ -1249,8 +1261,9 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     const it = rows.map((x) => {
       const n = qm.get(x.id);
       if (!(x.price >= 0)) throw new Error("400");
-      tot += Math.round(n * x.price * 100) / 100;
-      return { id: x.id, n, p: x.price, a: x.name_ar, e: x.name_en };
+      const pe = effP(x);
+      tot += Math.round(n * pe * 100) / 100;
+      return { id: x.id, n, p: pe, a: x.name_ar, e: x.name_en };
     });
     let dsc = 0;
     if (B.discount && +B.discount.value > 0) {
@@ -1870,6 +1883,67 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     await aud("category.delete", "category", key, {});
     return J({ ok: 1 });
   }
+  // v5.35: one item (a stage row) edited or created on its own, with its own image, price and discount ticket.
+  if (k == "POST /api/items") {
+    need("admin");
+    const id = B.id ? +B.id : 0,
+      sa = cleanName(B.name_ar),
+      se = cleanName(B.name_en),
+      pr = +B.price,
+      mi = B.mins === "" || B.mins == null ? null : +B.mins,
+      im = B.img == null || B.img === "" ? null : String(B.img),
+      dp = B.disc_pct === "" || B.disc_pct == null ? 0 : +B.disc_pct,
+      du = B.disc_until === "" || B.disc_until == null || !dp ? null : +B.disc_until;
+    if (
+      !(
+        sa &&
+        sa.length <= 80 &&
+        se.length <= 80 &&
+        Number.isFinite(pr) &&
+        pr >= 0 &&
+        pr <= 1e6 &&
+        (mi == null || (Number.isInteger(mi) && mi >= 0 && mi <= 600)) &&
+        Number.isInteger(dp) &&
+        dp >= 0 &&
+        dp <= 90 &&
+        (du == null || (Number.isFinite(du) && du > 0)) &&
+        (!B.id || (Number.isInteger(id) && id > 0))
+      )
+    )
+      throw new Error("400");
+    const row = id ? await one("select * from services where id=?", id) : null;
+    if (id && (!row || !row.parent_id)) throw new Error("404");
+    const par = await one("select * from services where id=? and parent_id is null and cat!='product'", id ? row.parent_id : +B.parent_id);
+    if (!par) throw new Error("400");
+    if (
+      im !== null &&
+      !(
+        /^\/img\/[\w.-]+\.(?:jpe?g|png|webp)$/.test(im) ||
+        (/^[0-9]{1,9}$/.test(im) && (await one("select 1 x from images where id=?", +im)))
+      )
+    )
+      throw new Error("400");
+    const nA = (par.name_ar + " — " + sa).slice(0, 170),
+      nE = ((par.name_en || par.name_ar) + " — " + (se || sa)).slice(0, 170),
+      mins = mi == null ? par.mins : mi,
+      pic = im || par.img;
+    let rid = id;
+    if (id)
+      await q(
+        "update services set name_ar=?,name_en=?,stage_ar=?,stage_en=?,price=?,mins=?,img=?,active=?,disc_pct=?,disc_until=? where id=? and parent_id=?",
+        nA, nE, sa, se || null, pr, mins, pic, B.active === 0 || B.active === false ? 0 : 1, dp || null, dp ? du : null, id, par.id,
+      ).run();
+    else
+      rid = (
+        await q(
+          "insert into services(cat,station,name_ar,name_en,stage_ar,stage_en,price,mins,img,t_from,t_to,staff_need,active,parent_id,disc_pct,disc_until) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          par.cat, par.station, nA, nE, sa, se || null, pr, mins, pic, par.t_from, par.t_to, par.staff_need || 1,
+          B.active === 0 || B.active === false ? 0 : 1, par.id, dp || null, dp ? du : null,
+        ).run()
+      ).meta.last_row_id;
+    await aud("item.save", "service", rid, { price: pr, disc: dp || undefined });
+    return J({ id: rid });
+  }
   if (k == "POST /api/services") {
     need("admin");
     const na = cleanName(B.name_ar),
@@ -1913,7 +1987,14 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
       )
     )
       throw new Error("400");
-    const exs = id ? await one("select parent_id from services where id=?", id) : null;
+    let dp = null,
+      du = null;
+    if (B.disc_pct !== undefined) {
+      dp = B.disc_pct === "" || B.disc_pct == null ? 0 : +B.disc_pct;
+      du = B.disc_until === "" || B.disc_until == null || !dp ? null : +B.disc_until;
+      if (!(Number.isInteger(dp) && dp >= 0 && dp <= 90) || (du != null && !(Number.isFinite(du) && du > 0))) throw new Error("400");
+    }
+    const exs = id ? await one("select parent_id,img from services where id=?", id) : null;
     if (id && !exs) throw new Error("404");
     if (exs && exs.parent_id) throw new Error("400"); // a stage is edited through its parent service
     // stages: [{id?,name_ar,name_en?,price,mins?}] (max 12). Not allowed on products.
@@ -2022,14 +2103,14 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     } else if (kids.length) {
       // parent edited without touching its stages: keep the copied fields and names in step
       for (const kd of kids) {
-        const c = await one("select stage_ar,stage_en,price,mins from services where id=?", kd.id);
+        const c = await one("select stage_ar,stage_en,price,mins,img from services where id=?", kd.id);
         await q(
           "update services set cat=?,station=?,name_ar=?,name_en=?,img=?,t_from=?,t_to=?,staff_need=? where id=?",
           B.cat,
           stn,
           (na + " — " + c.stage_ar).slice(0, 170),
           ((ne || na) + " — " + (c.stage_en || c.stage_ar)).slice(0, 170),
-          im,
+          c.img == null || (exs && String(c.img) == String(exs.img)) ? im : c.img,
           tfv,
           ttv,
           sneed,
@@ -2037,6 +2118,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         ).run();
       }
     }
+    if (B.disc_pct !== undefined) await q("update services set disc_pct=?,disc_until=? where id=?", dp || null, dp ? du : null, pid).run();
     await aud("service.save", "service", id || "new", { price: pr, active: B.active ? 1 : 0, stages: stg ? stg.length : undefined });
     return J({ ok: 1, id: pid });
   }

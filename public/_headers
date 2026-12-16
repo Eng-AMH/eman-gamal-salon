@@ -17,6 +17,8 @@
   Cache-Control: no-cache
 /admin.js
   Cache-Control: no-cache
+/items.js
+  Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
   Service-Worker-Allowed: /

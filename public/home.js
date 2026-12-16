@@ -30,7 +30,8 @@ const J=a=>esc(JSON.stringify(a));
 const stOf=s=>s.stages||[];
 const bookBtn=x=>`<button class="btn sm" data-click=i8 data-a="${J([x.id])}" aria-label="${t('bookNow')}: ${nm(x)}">${t('bookNow')}</button>`;
 const pic=(u,lazy)=>u?`<img ${lazy?'loading=lazy ':''}decoding=async alt="" src="${esc(u)}">`:'<span class=cfx></span>';
-const sess=(s,x)=>`<li class=ss>${pic(safeImg(x.img)||src(s),1)}<div><h4>${nm(x)}</h4>${x.mins?`<small>${x.mins} ${t('min')}</small>`:''}<p><b class=price>${money(x.price)}</b>${bookBtn(x)}</p></div></li>`;
+const tkt=x=>x.disc_pct?`<span class=tkt>-${+x.disc_pct}%</span>${x.disc_until?`<span class=tmr data-until=${+x.disc_until}></span>`:''}`:'';
+const sess=(s,x)=>`<li class=ss><span class=sp>${pic(safeImg(x.img)||src(s),1)}${tkt(x)}</span><div><h4>${nm(x)}</h4>${x.mins?`<small>${x.mins} ${t('min')}</small>`:''}<p><b class=price>${x.was?`<s class=was>${money(x.was)}</s> `:''}${money(x.price)}</b>${bookBtn(x)}</p></div></li>`;
 /* coverflow of the main services, driven by page scroll */
 const cover=list=>`<div class=cv style="--n:${list.length}"><div class=cvs><ul>${O(list,s=>{const st=stOf(s);return `<li data-id=${s.id}>${pic(src(s))}<div class=cvt><h3>${nm(s)}</h3><p>${st.length?`${t('startsFrom')} ${money(Math.min(...st.map(x=>x.price)))}`:money(s.price)}</p>${st.length?`<button type=button class="btn sm" data-ses=${s.id}>${t('chooseStage')}</button>`:bookBtn(s)}</div></li>`})}</ul><div class=cvn><button type=button data-cv=-1 aria-label="${L=='ar'?'السابق':'Previous'}">${I('arrow-right','fl')}</button><span dir=ltr></span><button type=button data-cv=1 aria-label="${L=='ar'?'التالي':'Next'}">${I('arrow-left','fl')}</button></div></div></div>`;
 const groups=(list,all)=>O(list.filter(s=>stOf(s).length||all),s=>`<div class="sgp${all?'':' shf'}" id=sv${s.id}><div class=pin><h3>${nm(s)}</h3><ul>${O(stOf(s).length?stOf(s):[s],x=>sess(s,x))}</ul><i class=bar></i></div></div>`);
@@ -186,7 +187,7 @@ const g=(d.branches||[]).filter(b=>b.phone||b.address).map(b=>{const x={'@contex
 if(b.phone)x.telephone=b.phone;if(b.address)x.address={'@type':'PostalAddress',streetAddress:b.address,addressCountry:'EG'};if(b.map_url)x.hasMap=b.map_url;if(same.length)x.sameAs=same;
 x.openingHoursSpecification=[{'@type':'OpeningHoursSpecification',dayOfWeek:dn.filter((_,i)=>i!=b.off_day),opens:hm(b.open_min??600),closes:hm(b.close_min??1320)}];return x});
 if(g.length){const e=document.createElement('script');e.type='application/ld+json';e.textContent=JSON.stringify(g).replace(/</g,'\\u003c');document.head.appendChild(e)}}catch(e){}};
-const loadP=()=>api('public').then(d=>{P=d;applyLang();seo(d)}).catch(()=>{const g=document.getElementById('g');if(g)g.innerHTML=`<div class=er><p>${t('loadFail')}</p><button class="btn sm" data-click=retryLoad>${t('retry')}</button></div>`});H.retryLoad=function(){const g=document.getElementById('g');if(g)g.innerHTML='<div class=sk></div><div class=sk></div><div class=sk></div><div class=sk></div>';loadP()};(()=>{try{const e=document.getElementById('pd');if(e&&e.textContent.trim()){P=JSON.parse(e.textContent);e.remove();applyLang();seo(P);return}}catch(x){}loadP()})();
+let SKEW=0,exBusy=0;const loadP=()=>api('public').then(d=>{P=d;SKEW=(d.now||Date.now())-Date.now();applyLang();seo(d)}).catch(()=>{const g=document.getElementById('g');if(g)g.innerHTML=`<div class=er><p>${t('loadFail')}</p><button class="btn sm" data-click=retryLoad>${t('retry')}</button></div>`});H.retryLoad=function(){const g=document.getElementById('g');if(g)g.innerHTML='<div class=sk></div><div class=sk></div><div class=sk></div><div class=sk></div>';loadP()};(()=>{try{const e=document.getElementById('pd');if(e&&e.textContent.trim()){P=JSON.parse(e.textContent);e.remove();applyLang();seo(P);return}}catch(x){}loadP()})();
 
 
 /* Event handlers (CSP: no inline handlers). Dispatched by the delegation block in app.js via data-click / data-change / data-input / data-keydown. */
@@ -245,3 +246,6 @@ SITE.sections.forEach(x=>{const el=document.getElementById(x.id),a=lk&&lk.queryS
 
 /* transparent header: becomes solid once the page is scrolled a little (CSS in menu.css) */
 (()=>{const n=document.querySelector('header.nav');if(!n)return;let on=null;const f=()=>{const v=scrollY>24;if(v!==on){on=v;n.classList.toggle('stuck',v)}};f();addEventListener('scroll',f,{passive:true})})();
+
+/* discount timers: tick every second; when one runs out, reload the list so the normal price comes back */
+setInterval(()=>{let ex=0;document.querySelectorAll('.tmr[data-until]').forEach(e=>{const d=+e.dataset.until-(Date.now()+SKEW);if(d<=0){ex=1;e.textContent=''}else e.textContent=fmtLeft(d)});if(ex&&!exBusy){exBusy=1;loadP().finally(()=>setTimeout(()=>{exBusy=0},5000))}},1000);
