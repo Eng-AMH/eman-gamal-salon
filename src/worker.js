@@ -1926,15 +1926,17 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
           se = cleanName(x && x.name_en),
           sp = +(x && x.price),
           sm = x && x.mins != null && x.mins !== "" ? +x.mins : null,
-          sid = x && x.id ? +x.id : 0;
+          sid = x && x.id ? +x.id : 0,
+          si = x && x.img != null && x.img !== "" ? String(x.img) : null;
         if (
+          (si && !/^([0-9]{1,9}|\/img\/[\w.-]+\.(?:jpe?g|png|webp))$/.test(si)) ||
           !(sa && sa.length <= 80 && se.length <= 80 && Number.isFinite(sp) && sp >= 0 && sp <= 1e6) ||
           (sm != null && !(Number.isInteger(sm) && sm >= 0 && sm <= 600)) ||
           (sid && !(Number.isInteger(sid) && sid > 0 && !seen.has(sid)))
         )
           throw new Error("400");
         if (sid) seen.add(sid);
-        return { sid, sa, se, sp, sm };
+        return { sid, sa, se, sp, sm, si };
       });
       if (stg.length && id) {
         // every submitted stage id must belong to this service
@@ -1942,6 +1944,13 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         if (stg.some((x) => x.sid && !own.has(x.sid))) throw new Error("400");
       }
     }
+    if (stg)
+      for (const x of stg)
+        if (
+          x.si &&
+          !(/^\/img\/[\w.-]+\.(?:jpe?g|png|webp)$/.test(x.si) || (await one("select 1 x from images where id=?", +x.si)))
+        )
+          throw new Error("400");
     const v = [B.cat, stn, na, ne, pr, mi, im, B.active ? 1 : 0],
       tfv = B.cat == "product" ? null : tf,
       ttv = B.cat == "product" ? null : tt,
@@ -1972,7 +1981,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         ).meta.last_row_id;
     // stages = child service rows. They copy category/station/image/hours/staff from the parent; name = "parent — stage".
     const kids = await all("select id from services where parent_id=?", pid),
-      ksync = (sa, se, sp, sm) => [
+      ksync = (sa, se, sp, sm, si) => [
         B.cat,
         stn,
         (na + " — " + sa).slice(0, 170),
@@ -1981,7 +1990,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
         se || null,
         sp,
         sm == null ? mi : sm,
-        im,
+        si || im,
         tfv,
         ttv,
         sneed,
@@ -1989,7 +1998,7 @@ SELECT 1 FROM pts WHERE(SELECT COALESCE(SUM(COALESCE(b.staff_need,1)),0) FROM bo
     if (stg) {
       const keep = new Set();
       for (const x of stg) {
-        const a = ksync(x.sa, x.se, x.sp, x.sm);
+        const a = ksync(x.sa, x.se, x.sp, x.sm, x.si);
         if (x.sid) {
           keep.add(x.sid);
           await q(

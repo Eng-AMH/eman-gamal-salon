@@ -1,3 +1,8 @@
+# v5.35 (admin: image per stage + image upload fix)
+- Image upload hung on "uploading": `shrink()` (app.js) loaded the picture from a `blob:` URL that the CSP blocked and had no error path. It now reads the file with FileReader, rejects on failure, and shrinks until it fits the 420 KB limit. `img-src` also allows `blob:`. `up()` in admin.js has timeouts and always re-enables Save.
+- Each stage (e.g. a pedicure under "Pedicure & Manicure") can now have its own image: a small "Image" button on the stage row. A stage with no image of its own still inherits the parent's. Server validates the id (must exist in `images` or be a `/img/` path). Tests added in tests/stages.mjs.
+- app.js / admin.js are loaded with `?v=533` and served `Cache-Control: no-cache`; service worker cache bumped to shell-v5-32.
+
 # v5.25 (fix: admin panels shrank to a small circle)
 - The v5.23 CSS for the separate-times booking used the class name `.pn`, which the admin already uses for its panels (tables, charts, lists). The admin panels became 1.7 rem orange circles with scrollbars. Renamed the booking one to `.spn` (`app.css`, `home.js`). Checked the other new class names (`.pc .pcs .pch .pcb .mdb`): no clash.
 
